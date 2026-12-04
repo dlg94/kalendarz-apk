@@ -220,8 +220,8 @@
       out.cameras = [];
       for (i = 0; i < raw.cameras.length && i < 4; i++) {
         var cam = raw.cameras[i];
-        if (!cam || typeof cam !== 'object' || !httpUrl(cam.url, true)) continue;
-        out.cameras.push({ name: s(cam.name, 40) || 'Kamera', url: httpUrl(cam.url, true),
+        if (!cam || typeof cam !== 'object' || !httpUrl(cam.url)) continue;  // w aplikacji także http (kamery w sieci domowej)
+        out.cameras.push({ name: s(cam.name, 40) || 'Kamera', url: httpUrl(cam.url),
           type: inArr(CAMERA_TYPES, cam.type) ? cam.type : 'image', refresh: clamp(toInt(cam.refresh, 10) || 10, 2, 300) });
       }
     }

@@ -41,6 +41,22 @@ function fixLinks(text) {
   return t;
 }
 
+// Teksty i sprawdzanie adresów, które w aplikacji działają inaczej niż na serwerze
+// (telefon sam łączy się z kamerami i Smart Home – także po http w sieci domowej).
+function apkTexts(t) {
+  const rep = [
+    ['Adres http:// (np. 192.168…) nie zadziała na stronie https.',
+      'W aplikacji działają też kamery w sieci domowej (http://192.168…), gdy telefon jest w tej samej sieci Wi-Fi.'],
+    ['nie przechodzi przez serwer kalendarza.', 'nie przechodzi przez żaden serwer.'],
+    ['Link wywołuje serwer kalendarza – telefon go nie zna. Działają tylko adresy publiczne.',
+      'Link wywołuje telefon – działają też adresy w sieci domowej (np. http://192.168… Home Assistant).'],
+    [String.raw`if (!/^https:\/\//.test(c.url || '')) { flash('Adres musi zaczynać się od https://', true); return; }`,
+      String.raw`if (!/^https?:\/\//.test(c.url || '')) { flash('Adres musi zaczynać się od http:// lub https://', true); return; }`],
+  ];
+  for (const [a, b] of rep) t = t.split(a).join(b);
+  return t;
+}
+
 const APK_JS = new Set(readdirSync(APK).filter((f) => f.endsWith('.js')));
 for (const f of readdirSync(OUT)) {
   const p = join(OUT, f);
@@ -55,10 +71,12 @@ for (const f of readdirSync(OUT)) {
     else html = html.replace('</body>', local + '\n</body>');
     // „Wspieraj” = okno z kodem QR + dymek na kiosku raz na 1–2 miesiące
     html = html.replace('</body>', '<script src="support.js"></script>\n</body>');
+    html = apkTexts(html);
     writeFileSync(p, html);
   } else if (f.endsWith('.js') && !APK_JS.has(f)) {
     let js = fixLinks(readFileSync(p, 'utf8'));
     js = js.replace(/'serviceWorker' in navigator/g, 'false /* APK: bez service workera */');
+    js = apkTexts(js);
     writeFileSync(p, js);
   }
 }
