@@ -5,6 +5,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import QRCode from 'qrcode';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = join(ROOT, 'web');
@@ -47,13 +48,19 @@ for (const f of readdirSync(OUT)) {
     html = html.replace('</head>', '<link rel="stylesheet" href="apk.css">\n</head>');
     // „serwer w telefonie” zaraz po auth.js (podmienia KalAuth.api)
     html = html.replace(/(<script src="auth\.js"><\/script>)/, '$1\n<script src="local-api.js"></script>');
+    // „Wspieraj” = okno z kodem QR + dymek na kiosku raz na 1–2 miesiące
+    html = html.replace('</body>', '<script src="support.js"></script>\n</body>');
     writeFileSync(p, html);
-  } else if (f.endsWith('.js') && f !== 'local-api.js') {
+  } else if (f.endsWith('.js') && f !== 'local-api.js' && f !== 'support.js') {
     let js = fixLinks(readFileSync(p, 'utf8'));
     js = js.replace(/'serviceWorker' in navigator/g, 'false /* APK: bez service workera */');
     writeFileSync(p, js);
   }
 }
+
+// kod QR do strony wsparcia – generowany przy budowaniu, w aplikacji pokazuje się bez internetu
+writeFileSync(join(OUT, 'wspieraj-qr.svg'),
+  await QRCode.toString(SITE + '/wspieraj', { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }));
 
 if (!existsSync(join(OUT, 'index.html'))) throw new Error('Brak www/index.html');
 console.log('www/ gotowe:', readdirSync(OUT).join(', '));

@@ -20,7 +20,8 @@ Smart Home, powiadomienia z linku). Zapytania do internetu idą natywnie (Capaci
 W aplikacji radio gra też stacje `http://` bez serwera.
 
 Nie ma w aplikacji: logowania e-mailem, listy urządzeń, panelu admina, maili „nadal używasz?”.
-Strona „Wspieraj” otwiera się w przeglądarce (kalendarz.d4g.pl/wspieraj) – to jedyny link do serwera
+„Wspieraj” pokazuje kod QR do kalendarz.d4g.pl/wspieraj (`apk/support.js`, QR generowany przy budowaniu),
+a na kiosku raz na 30–60 dni (losowo, 9–21) pojawia się dymek z przyciskiem „Pokaż kod QR”. To jedyny link do serwera
 i nie jest potrzebny do działania.
 
 ## Pobranie APK

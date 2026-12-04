@@ -1,3 +1,21 @@
 /* Wersja APK: aplikacja sama jest pełnoekranowa (MainActivity), nie ma kont ani serwera. */
 #fs, #loginscreen, #login-big, #confirm-notice, .badge-proxy, .adminlink { display: none !important; }
 #who { display: none !important; }
+
+/* Wspieraj: okno z kodem QR i dymek na kiosku (support.js) */
+.sup-modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 1000; display: flex;
+  align-items: center; justify-content: center; padding: 12px; }
+.sup-box { background: #161616; border: 1px solid #333; border-radius: 14px; padding: 18px 20px; max-width: 420px;
+  width: 100%; max-height: 100%; overflow: auto; text-align: center; color: #eee; }
+.sup-box h3 { margin: 0 0 8px; color: #ffd35c; }
+.sup-txt { font-size: 15px; line-height: 1.4; color: #bbb; margin: 0 0 12px; }
+.sup-qr { width: min(240px, 60vw, 45vh); height: auto; background: #fff; border-radius: 10px; padding: 6px; }
+.sup-url { margin: 6px 0 14px; color: #888; font-size: 14px; }
+.sup-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.sup-row .kal-btn { text-decoration: none; }
+.sup-bubble { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 900;
+  display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 10px 12px 10px 16px;
+  background: #1d1a10; border: 1px solid #ffd35c; border-radius: 14px; color: #ffe7a3; font-size: 16px;
+  box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+.sup-bubble .sup-b-txt { flex: 1; }
+.sup-bubble .sup-x { padding-left: 12px; padding-right: 12px; }
