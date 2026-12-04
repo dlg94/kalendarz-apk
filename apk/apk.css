@@ -43,13 +43,13 @@ html.frame-on #buttons { display: none !important; }
 .fr-bg { display: none; position: absolute; left: -5%; top: -5%; width: 110%; height: 110%; background-size: cover;
   background-position: center; -webkit-filter: blur(24px) brightness(.45); filter: blur(24px) brightness(.45); }
 .fr-layer.fit-blur .fr-bg { display: block; }
-#fr-clock { position: absolute; color: #fff; text-shadow: 0 0 1.2vmin rgba(0,0,0,.9), 0 0 .3vmin #000; line-height: 1.05; }
-#fr-clock.c-br { right: 4vmin; bottom: 3vmin; text-align: right; }
-#fr-clock.c-bl { left: 4vmin; bottom: 3vmin; }
-#fr-clock.c-tr { right: 4vmin; top: 3vmin; text-align: right; }
-#fr-clock.c-tl { left: 4vmin; top: 3vmin; }
-#fr-hm { font-size: 11vmin; font-weight: 300; }
-#fr-date { font-size: 3.6vmin; opacity: .9; }
+#frame #fr-clock { position: absolute; color: #fff; text-shadow: 0 0 1.2vmin rgba(0,0,0,.9), 0 0 .3vmin #000; line-height: 1.05; }
+#frame #fr-clock.c-br { right: 4vmin; bottom: 3vmin; text-align: right; }
+#frame #fr-clock.c-bl { left: 4vmin; bottom: 3vmin; }
+#frame #fr-clock.c-tr { right: 4vmin; top: 3vmin; text-align: right; }
+#frame #fr-clock.c-tl { left: 4vmin; top: 3vmin; }
+#frame #fr-hm { font-size: 11vmin; font-weight: 300; }
+#frame #fr-date { font-size: 3.6vmin; opacity: .9; }
 #fr-empty { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: #888; font-size: 5vmin; }
 #fr-empty small { font-size: 3vmin; }
 #card-frame { position: relative; padding: 0; overflow: hidden; min-height: 22vmin; -webkit-flex: 1 1 30vmin; flex: 1 1 30vmin; cursor: pointer; }

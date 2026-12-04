@@ -505,9 +505,9 @@
       '<label>Kolejność<select id="fr-order">' + opt(['random', 'seq'], ['losowo', 'po kolei (od najstarszego)']) + '</select></label></div>' +
       '<label>Dopasowanie<select id="fr-fit">' + opt(['blur', 'contain', 'cover'],
         ['całe zdjęcie na rozmytym tle', 'całe zdjęcie na czarnym tle', 'wypełnij ekran (przytnij brzegi)']) + '</select></label>' +
-      '<label>Godzina na zdjęciach<select id="fr-clock">' + opt(CORNERS,
+      '<label>Godzina na zdjęciach<select id="fr-corner">' + opt(CORNERS,
         ['nie pokazuj', 'prawy dolny róg', 'lewy dolny róg', 'prawy górny róg', 'lewy górny róg']) + '</select></label>' +
-      '<label class="check"><input type="checkbox" id="fr-clock-date"> …razem z dniem tygodnia i datą</label>' +
+      '<label class="check"><input type="checkbox" id="fr-corner-date"> …razem z dniem tygodnia i datą</label>' +
       '<h3 class="sub">Na kalendarzu</h3>' +
       '<label class="check"><input type="checkbox" id="fr-tile"> Kafelek „Ramka” – włącza zdjęcia ręcznie</label>' +
       '<label class="check"><input type="checkbox" id="fr-mini"> Mała ramka na ekranie głównym (karta jak „Odbiór śmieci”)</label>' +
@@ -558,8 +558,8 @@
       $('fr-interval').value = String(C.interval);
       $('fr-order').value = C.order;
       $('fr-fit').value = C.fit;
-      $('fr-clock').value = C.clock;
-      $('fr-clock-date').checked = C.clock_date;
+      $('fr-corner').value = C.clock;
+      $('fr-corner-date').checked = C.clock_date;
       $('fr-tile').checked = C.tile;
       $('fr-mini').checked = C.mini;
       $('fr-mini-interval').value = String(C.mini_interval);
@@ -580,7 +580,7 @@
       $(id).onchange = function () { C[key] = this.type === 'checkbox' ? this.checked : num ? +this.value : this.value; changed(); };
     }
     bind('fr-schedule', 'schedule'); bind('fr-back', 'back', 1); bind('fr-interval', 'interval', 1);
-    bind('fr-order', 'order'); bind('fr-fit', 'fit'); bind('fr-clock', 'clock'); bind('fr-clock-date', 'clock_date');
+    bind('fr-order', 'order'); bind('fr-fit', 'fit'); bind('fr-corner', 'clock'); bind('fr-corner-date', 'clock_date');
     bind('fr-tile', 'tile'); bind('fr-mini', 'mini'); bind('fr-mini-interval', 'mini_interval', 1);
     $('fr-range-add').onclick = function () {
       C.ranges.push({ from: '20:00', to: '23:00', days: [0, 1, 2, 3, 4, 5, 6] });
