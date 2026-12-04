@@ -29,6 +29,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle   # mniej pobierania z Maven Central (chroni przed błędem 429)
 
       - name: Wersja
         run: |
