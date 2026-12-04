@@ -29,7 +29,8 @@
 
   function covered() {  // okna i budzik leżą nad kafelkami – natywny obraz by je zasłonił
     var ring = document.getElementById('ring');
-    return !!(document.querySelector('.kal-modal, .sup-modal') || (ring && ring.className.indexOf('hidden') < 0));
+    return !!(document.querySelector('.kal-modal, .sup-modal') || (ring && ring.className.indexOf('hidden') < 0) ||
+      document.documentElement.className.indexOf('frame-on') >= 0);  // ramka na zdjęcia (ramka.js)
   }
 
   function sync() {

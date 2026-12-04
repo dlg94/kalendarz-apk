@@ -894,6 +894,7 @@
   function route(method, path, body) {
     var p = path.split('?')[0], q = query(path), m;
     body = body || {};
+    if (p.indexOf('/api/frame') === 0 && window.KalFrameApi) return KalFrameApi(method, p, body);  // ramka.js
     if (method === 'GET') {
       if (p === '/api/data') return [200, userData(false)];
       if (p === '/api/me') return [200, me()];
