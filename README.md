@@ -65,6 +65,15 @@ W repo: **Settings → Secrets and variables → Actions → New repository secr
 Klucz leży **poza repozytorium** – zrób jego kopię zapasową;
 bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji. Bez sekretów GitHub zbuduje tylko APK debug.
 
+## Teksty w aplikacji
+
+- `apk/zmiany.html` – **„Co nowego” aplikacji** (osobna lista, nie ta z serwera). Po każdej zmianie widocznej
+  dla użytkownika dopisz wpis na górze, językiem użytkownika.
+- `teksty/pomoc/<id>.html` – sekcje Pomocy podmieniane w całości (instalacja, telefon, problemy).
+- `REP` w `scripts/build-web.mjs` – pojedyncze zdania z serwera zmienione dla aplikacji (radio bez „⚡ bezpośrednio”,
+  budzik/dźwięk bez „dotknij ekranu”, kamery i Smart Home w sieci domowej). Gdy po aktualizacji z serwera
+  tekst przestanie pasować, `npm run build` wypisze `UWAGA: …` – popraw wtedy podmianę.
+
 ## Aktualizacja z serwera
 
 ```bash

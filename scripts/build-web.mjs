@@ -43,19 +43,41 @@ function fixLinks(text) {
 
 // Teksty i sprawdzanie adresów, które w aplikacji działają inaczej niż na serwerze
 // (telefon sam łączy się z kamerami i Smart Home – także po http w sieci domowej).
-function apkTexts(t) {
-  const rep = [
+// Każda podmiana jest przypisana do pliku – gdy po aktualizacji z serwera tekst się zmieni i podmiana
+// przestanie pasować, budowanie wypisze ostrzeżenie (żeby nie wróciły opisy z wersji webowej).
+const REP = {
+  'ustawienia.html': [
     ['Adres http:// (np. 192.168…) nie zadziała na stronie https.',
       'W aplikacji działają też kamery w sieci domowej (http://192.168…), gdy telefon jest w tej samej sieci Wi-Fi.'],
     ['nie przechodzi przez serwer kalendarza.', 'nie przechodzi przez żaden serwer.'],
     ['Link wywołuje serwer kalendarza – telefon go nie zna. Działają tylko adresy publiczne.',
       'Link wywołuje telefon – działają też adresy w sieci domowej (np. http://192.168… Home Assistant).'],
+    // radio: w aplikacji telefon gra każdą stację sam (także http) – bez „⚡ bezpośrednio”
+    [`Telefon łączy się ze stacją sam (<b>⚡ bezpośrednio</b>) –
+        dlatego wyszukiwarka pokazuje stacje nadające przez https.`,
+      'Telefon łączy się ze stacją sam – grają stacje nadające przez http i https.'],
+    [`Dzwoni telefon z kalendarzem (strona musi być otwarta). Najpewniej działa po
+        „Dodaj do ekranu głównego” – wtedy przeglądarka nie blokuje dźwięku.`,
+      'Dzwoni telefon z kalendarzem, gdy aplikacja jest otwarta na ekranie – bez dotykania ekranu.'],
+    ['Funkcje w fazie testów: powiadomienia z kamer/ntfy, radio przez serwer, podgląd kamery i przyciski Smart Home.',
+      'Funkcje w fazie testów: powiadomienia z kamer/ntfy, podgląd kamery (także RTSP) i przyciski Smart Home.'],
+    ['Na telefonie dźwięk włącza się po pierwszym dotknięciu ekranu kalendarza (wymóg przeglądarki).',
+      'W aplikacji dźwięk powiadomień gra od razu, bez dotykania ekranu.'],
+  ],
+  'ustawienia-apps.js': [
+    ['  function directBadge(url) {',
+      "  function directBadge(url) { return document.createTextNode('');  // APK: telefon gra każdą stację sam\n"],
     // podgląd w ustawieniach: http/https, a dla kamer RTSP natywny odtwarzacz (apk/rtsp.js + KalRtspPlugin.java)
     [String.raw`if (!/^https:\/\//.test(c.url || '')) { flash('Adres musi zaczynać się od https://', true); return; }`,
       String.raw`if (!/^(https?|rtsps?):\/\//.test(c.url || '')) { flash('Adres musi zaczynać się od http://, https:// lub rtsp://', true); return; }`],
     [String.raw`if (ty === 'page') m = el('iframe',`,
       String.raw`if (ty === 'rtsp' || /^rtsp/i.test(c.url)) m = window.KalRtspMedia ? KalRtspMedia(c) : el('div', {}, 'RTSP – podgląd tylko w aplikacji');
         else if (ty === 'page') m = el('iframe',`],
+    ["['page', 'Strona z podglądem (go2rtc, Home Assistant…)']];",
+      "['page', 'Strona z podglądem (go2rtc, Home Assistant…)'], ['rtsp', 'Kamera RTSP (rtsp://login:hasło@192.168…)']];"],
+    ["'Adres podglądu (https)'", "'Adres podglądu (http, https albo rtsp://)'"],
+  ],
+  'apps.js': [
     // kafelek / karta kamery na kiosku
     [String.raw`  function camMedia(c) {
     var m;
@@ -63,11 +85,32 @@ function apkTexts(t) {
     var m;
     if (c.type === 'rtsp' && window.KalRtspMedia) return KalRtspMedia(c);
 `],
-    ["['page', 'Strona z podglądem (go2rtc, Home Assistant…)']];",
-      "['page', 'Strona z podglądem (go2rtc, Home Assistant…)'], ['rtsp', 'Kamera RTSP (rtsp://login:hasło@192.168…)']];"],
-    ["'Adres podglądu (https)'", "'Adres podglądu (http, https albo rtsp://)'"],
-  ];
-  for (const [a, b] of rep) t = t.split(a).join(b);
+  ],
+  'pomoc.html': [
+    [`<li><b>Budzik</b> działa, gdy strona kalendarza jest otwarta. Dźwięk wymaga jednego dotknięcia ekranu po
+        uruchomieniu (tak działają przeglądarki) – najlepiej uruchamiać kalendarz z ikony.</li>`,
+      '<li><b>Budzik</b> działa, gdy kalendarz jest otwarty na ekranie – dzwoni bez dotykania ekranu. Nie zastępuje budzika systemowego.</li>'],
+    [`<li><b>Radio</b> (sekcja „Zaawansowane”) – wybieraj stacje z oznaczeniem <b>⚡ bezpośrednio</b>, działają najpewniej.
+        Stację możesz ustawić jako dźwięk budzika.</li>`,
+      '<li><b>Radio</b> – wyszukaj stację albo wybierz z „⭐ Popularne”; grają stacje http i https. Stację możesz ustawić jako dźwięk budzika.</li>'],
+  ],
+};
+// Całe sekcje Pomocy zastąpione wersją dla aplikacji (teksty/pomoc/<id>.html)
+const POMOC_DIR = join(ROOT, 'teksty', 'pomoc');
+
+function apkTexts(f, t) {
+  for (const [a, b] of REP[f] || []) {
+    if (!t.includes(a)) console.warn(`UWAGA: ${f} – nie znaleziono tekstu do podmiany: ${a.slice(0, 70).replace(/\s+/g, ' ')}…`);
+    t = t.split(a).join(b);
+  }
+  if (f === 'pomoc.html') {
+    for (const file of readdirSync(POMOC_DIR)) {
+      const id = file.replace(/\.html$/, '');
+      const rx = new RegExp(`\\s*<section id="${id}">[\\s\\S]*?</section>`);
+      if (!rx.test(t)) console.warn(`UWAGA: pomoc.html – brak sekcji #${id}`);
+      t = t.replace(rx, '\n' + readFileSync(join(POMOC_DIR, file), 'utf8').trimEnd());
+    }
+  }
   return t;
 }
 
@@ -85,12 +128,12 @@ for (const f of readdirSync(OUT)) {
     else html = html.replace('</body>', local + '\n</body>');
     // „Wspieraj” = okno z kodem QR + dymek na kiosku raz na 1–2 miesiące
     html = html.replace('</body>', '<script src="support.js"></script>\n</body>');
-    html = apkTexts(html);
+    html = apkTexts(f, html);
     writeFileSync(p, html);
   } else if (f.endsWith('.js') && !APK_JS.has(f)) {
     let js = fixLinks(readFileSync(p, 'utf8'));
     js = js.replace(/'serviceWorker' in navigator/g, 'false /* APK: bez service workera */');
-    js = apkTexts(js);
+    js = apkTexts(f, js);
     writeFileSync(p, js);
   }
 }
