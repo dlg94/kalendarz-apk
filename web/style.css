@@ -1,0 +1,448 @@
+/* Prosty CSS zgodny ze starymi przeglądarkami Androida (flexbox z prefiksem -webkit-). */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: #000; color: #e8e8e8; overflow: hidden;
+  font-family: "Roboto", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+body.light { background: #f4f1ea; color: #1b1b1b; }
+
+#screen { position: relative; height: 100%; padding: 3vmin 4vmin;
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-transition: -webkit-transform 2s; transition: transform 2s; }
+
+/* --- góra: zegar + data --- */
+#top { display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+#clock { font-weight: 200; line-height: 1; letter-spacing: -0.02em; margin-right: 4vmin;
+  font-variant-numeric: tabular-nums; }
+#hm { font-size: 26vmin; }
+#sec { font-size: 7vmin; color: #777; margin-left: 1.5vmin; vertical-align: top; }
+#dateline { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 40vmin; }
+#weekday { font-size: 7vmin; font-weight: 300; text-transform: capitalize; }
+#date { font-size: 6vmin; font-weight: 500; }
+#dayinfo { font-size: 3.2vmin; color: #888; margin-top: 0.8vmin; }
+.sunday #weekday, .free #weekday { color: #ff6b5e; }
+
+#holiday { margin-top: 1.5vmin; font-size: 4.2vmin; color: #ffb35c; }
+#holiday.free { color: #ff6b5e; }
+#garbage-alert { margin-top: 1.2vmin; font-size: 4.2vmin; color: #000; background: #ffb35c;
+  display: inline-block; padding: 0.6vmin 2vmin; border-radius: 1.2vmin; font-weight: 600;
+  -webkit-align-self: flex-start; align-self: flex-start; }
+#garbage-alert.hidden { display: none; }
+.warn { color: #ffb35c !important; }
+#confirm-notice { margin-top: 1.2vmin; font-size: 3.4vmin; color: #fff; background: #b3412e;
+  padding: 0.8vmin 2vmin; border-radius: 1.2vmin; -webkit-align-self: flex-start; align-self: flex-start; }
+
+#notif-line { margin-top: 1.2vmin; font-size: 3.4vmin; color: #bbb; background: #1a1a1a; border: 1px solid #2a2a2a;
+  padding: 0.6vmin 2vmin; border-radius: 1.2vmin; -webkit-align-self: flex-start; align-self: flex-start;
+  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#notif-line.fresh { background: #2f6fd6; border-color: #2f6fd6; color: #fff; font-weight: 600; }
+#notif-line.err { color: #777; }
+#notif-line .t { opacity: .75; margin-right: 1.2vmin; }
+
+/* niezalogowany: tylko mała godzina i „Zaloguj” */
+#loginscreen { display: none; }
+body.out #screen, body.out #buttons { display: none !important; }
+body.out #loginscreen { display: -webkit-box; display: -webkit-flex; display: flex; height: 100%;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+#mini-hm { font-size: 9vmin; font-weight: 200; color: #888; margin-bottom: 4vmin; }
+#login-big { font-size: 4.5vmin; padding: 2vmin 6vmin; border-radius: 2vmin; color: #fff;
+  background: #2f6fd6; border: 0; }
+
+/* --- karty --- */
+#cards { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; margin-top: 3vmin;
+  display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-content: flex-start; align-content: flex-start; }
+.card { -webkit-box-flex: 1; -webkit-flex: 1 1 28vmin; flex: 1 1 28vmin; min-width: 0;
+  margin: 0 2vmin 2vmin 0; padding: 2.2vmin 3vmin; border-radius: 2vmin;
+  background: #111; border: 1px solid #222; }
+body.light .card { background: #fff; border-color: #ddd5c4; }
+.card h2 { font-size: 3vmin; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em;
+  color: #8a8a8a; margin-bottom: 1vmin; }
+.card .place { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.big { font-size: 5.2vmin; font-weight: 400; line-height: 1.2; }
+.small { font-size: 3.2vmin; color: #999; margin-top: 1vmin; }
+.label { font-size: 2.8vmin; color: #888; }
+.sunrow { display: -webkit-box; display: -webkit-flex; display: flex; }
+.sunrow > div { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; margin-right: 2vmin; }
+.sunrow > div:last-child { margin-right: 0; }
+#sunrise { color: #ffcf5c; }
+#sunset { color: #ff8a5c; }
+
+#garbage { list-style: none; }
+#cards { overflow: hidden; }
+#card-garbage { -webkit-box-flex: 2; -webkit-flex: 2 1 40vmin; flex: 2 1 40vmin; }
+#card-names, #card-sun { -webkit-flex-basis: 24vmin; flex-basis: 24vmin; }
+#garbage li { font-size: 3.6vmin; padding: 0.5vmin 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#garbage li .when { display: inline-block; min-width: 15vmin; margin-right: 2vmin; color: #aaa; }
+#garbage li.soon .when { color: #ffb35c; font-weight: 600; }
+.dot { display: inline-block; width: 2.6vmin; height: 2.6vmin; border-radius: 50%;
+  margin-right: 1.4vmin; vertical-align: middle; }
+
+#status { font-size: 2.6vmin; color: #555; padding-right: 32vmin; display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; }
+#net.off { color: #c0563c; }
+
+#buttons { position: fixed; right: 3vmin; bottom: 3vmin;
+  -webkit-transition: opacity .5s; transition: opacity .5s; }
+#buttons.faded { opacity: 0; pointer-events: none; }
+#buttons button { padding: 1.6vmin 3vmin; font-size: 3vmin; margin-left: 1.5vmin;
+  color: #ddd; background: rgba(40,40,40,.85); border: 1px solid #444; border-radius: 1.5vmin; }
+
+/* okno logowania (auth.js) – wspólne z /ustawienia */
+.kal-modal { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 10;
+  background: rgba(0,0,0,.8); display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+.kal-box { width: 90%; max-width: 420px; background: #181818; color: #eee; border: 1px solid #333;
+  border-radius: 12px; padding: 20px; font-size: 16px; }
+.kal-box h3 { font-size: 20px; font-weight: 500; margin-bottom: 8px; }
+.kal-msg { color: #aaa; margin-bottom: 12px; line-height: 1.4; }
+.kal-msg.kal-bad { color: #ff7a66; }
+.kal-input { display: block; width: 100%; font-size: 20px; padding: 10px 12px; margin-bottom: 12px;
+  border-radius: 8px; border: 1px solid #444; background: #000; color: #fff; }
+.kal-code { font-size: 32px; letter-spacing: .4em; text-align: center; }
+.kal-btn { font-size: 16px; padding: 10px 16px; margin: 0 8px 8px 0; border-radius: 8px;
+  border: 1px solid #444; background: #262626; color: #ddd; }
+.kal-primary { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+.kal-link { background: none; border: 0; color: #7fb0ff; padding-left: 0; }
+
+.hidden { display: none !important; }
+
+/* Pion: zegar nad datą */
+@media (orientation: portrait) {
+  #hm { font-size: 30vmin; }
+  #dateline { -webkit-flex-basis: 100%; flex-basis: 100%; margin-top: 2vmin; }
+  .card { -webkit-flex-basis: 100%; flex-basis: 100%; margin-right: 0; }
+}
+
+/* pogoda */
+#weather-now { font-size: 9vmin; font-weight: 300; text-align: right; margin-left: 2vmin; line-height: 1; }
+#weather-now .wi { font-size: 7vmin; margin-right: 1.5vmin; }
+#weather-now .feels { font-size: 2.8vmin; color: #888; margin-top: 0.8vmin; }
+/* karta pogody ma szerokość swojej treści – procent opadów nie jest ucinany */
+#card-weather { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+#forecast { list-style: none; }
+#forecast li { font-size: 3.6vmin; padding: 0.4vmin 0; white-space: nowrap; overflow: hidden; }
+#forecast .when { display: inline-block; min-width: 9vmin; margin-right: 1vmin; color: #aaa; }
+#forecast .wi { display: inline-block; min-width: 5.5vmin; }
+#forecast b { font-weight: 500; }
+#forecast .lo { color: #888; font-size: 3vmin; }
+#forecast .rain { color: #7fb0ff; font-size: 3vmin; }
+
+/* wygląd ekranu z ustawień (klasy na body) */
+body.no-holiday #holiday, body.no-names #card-names, body.no-sun #card-sun,
+body.no-garbage #card-garbage, body.no-garbage #garbage-alert, body.no-notif #notif-line,
+body.no-sec #sec, body.no-weather #weather-now { display: none !important; }
+/* nocą tylko godzina (wyróżnione nowe powiadomienie zostaje) */
+body.nightmin #dateline, body.nightmin #weather-now, body.nightmin #holiday, body.nightmin #garbage-alert, body.nightmin #confirm-notice,
+body.nightmin #cards, body.nightmin #status, body.nightmin #notif-line:not(.fresh) { display: none !important; }
+/* godzina pływa po ekranie (app.js: dvdStep) */
+body.nightmin #top { position: absolute; left: 0; top: 0; }
+body.nightmin #clock { margin-right: 0; white-space: nowrap; }
+body.nightmin #hm { -webkit-transition: color 1s; transition: color 1s; }
+/* przyciemnianie nocą – czarna warstwa nad wszystkim, nie blokuje dotyku */
+#dim { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #000; opacity: 0;
+  pointer-events: none; z-index: 5; -webkit-transition: opacity 2s; transition: opacity 2s; }
+
+/* regulamin / polityka – linki */
+#legal-links { margin-top: 5vmin; font-size: 2.6vmin; color: #666; }
+#legal-links a, .kal-legal a { color: #7fb0ff; }
+.kal-legal { color: #888; font-size: 13px; line-height: 1.4; margin-top: 14px; }
+
+/* ---------- kafelki z aplikacjami (apps.js) ---------- */
+#shift-line, #events-line, #chips { margin-top: 1.2vmin; font-size: 3.4vmin; color: #bbb;
+  -webkit-align-self: flex-start; align-self: flex-start; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#chips { color: #7fb0ff; font-weight: 500; }
+body.light #shift-line, body.light #events-line { color: #555; }
+body.nightmin #shift-line, body.nightmin #events-line { display: none !important; }
+body.nightmin #chips { position: absolute; left: 3vmin; bottom: 3vmin; }
+#buttons { z-index: 7; }
+
+#apps { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 6; background: rgba(0,0,0,.94);
+  color: #eee; overflow-y: auto; padding: 3vmin 4vmin; -webkit-overflow-scrolling: touch; }
+body.light #apps { background: rgba(244,241,234,.97); color: #1b1b1b; }
+.ap-tiles { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center;
+  -webkit-align-content: center; align-content: center; min-height: 100%; }
+.ap-btn { font: inherit; color: inherit; background: #1d1d1d; border: 1px solid #333; border-radius: 1.6vmin;
+  padding: 1.6vmin 2.6vmin; margin: 0.8vmin; font-size: 3.4vmin; cursor: pointer; }
+body.light .ap-btn { background: #fff; border-color: #d8d0bf; }
+.ap-btn:disabled { opacity: .4; }
+.ap-tile { width: 26vmin; height: 26vmin; margin: 1.5vmin; display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; border-radius: 3vmin; }
+.ap-tile .ap-ico { font-size: 9vmin; line-height: 1.1; }
+.ap-tile .ap-name { font-size: 3.6vmin; margin-top: 1vmin; }
+.ap-tile .ap-sub { font-size: 2.6vmin; color: #7fb0ff; margin-top: .6vmin; max-width: 24vmin;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-tile-back { background: transparent; border-style: dashed; }
+.ap-head { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center;
+  align-items: center; margin-bottom: 2vmin; }
+.ap-title { font-size: 5vmin; margin-left: 2vmin; }
+.ap-back { font-size: 3.6vmin; }
+.ap-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin: 1vmin 0; }
+.ap-center { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+.ap-big { font-size: 16vmin; font-weight: 200; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ap-note { font-size: 3.2vmin; color: #999; margin: 1vmin .8vmin; }
+.ap-warn { color: #ffb35c; }
+.ap-primary { background: #2f6fd6 !important; border-color: #2f6fd6 !important; color: #fff !important; }
+.ap-danger { background: #6b2318 !important; border-color: #8e2f20 !important; color: #fff !important; }
+.ap-on { background: #2f6fd6 !important; border-color: #2f6fd6 !important; color: #fff !important; }
+.ap-list { margin: 1vmin 0; }
+.ap-item { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center;
+  align-items: center; border-bottom: 1px solid #2a2a2a; padding: 1vmin 0; }
+.ap-item.off { opacity: .5; }
+.ap-item-main { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; cursor: pointer; }
+.ap-item-big { font-size: 8vmin; font-weight: 300; }
+.ap-item-sub { font-size: 3vmin; color: #999; }
+.ap-time { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center;
+  align-items: center; -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+.ap-col { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical;
+  -webkit-flex-direction: column; flex-direction: column; -webkit-box-align: center; -webkit-align-items: center;
+  align-items: center; margin: 0 2vmin; }
+.ap-grid { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.ap-station { min-width: 30vmin; text-align: left; }
+.ap-home { width: 30vmin; min-height: 22vmin; display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
+.ap-home .ap-ico { font-size: 8vmin; }
+.ap-home .ap-name { font-size: 3.4vmin; margin-top: .6vmin; text-align: center; }
+.ap-home .ap-sub { font-size: 2.6vmin; margin-top: .6vmin; min-height: 3vmin; text-align: center; }
+.ap-busy { opacity: .6; }
+.ap-ok { background: #1f5f33 !important; border-color: #2e9e4f !important; }
+.ap-bad { background: #6b2318 !important; border-color: #b3412e !important; }
+.ap-month { font-size: 4.2vmin; margin: 0 2vmin; min-width: 36vmin; text-align: center; }
+.sh-grid { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.sh-hd, .sh-cell { width: 14.28%; text-align: center; }
+.sh-hd { font-size: 2.8vmin; color: #888; padding: .6vmin 0; }
+.sh-cell { padding: .5vmin .3vmin; min-height: 11vmin; border-top: 1px solid #222; }
+.sh-day { font-size: 3vmin; color: #aaa; }
+.sh-lab { font-size: 2.6vmin; border-radius: 1vmin; padding: .4vmin .2vmin; margin-top: .4vmin; color: #fff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-free .sh-lab { color: #666; }
+.sh-today { background: #1b2a44; border-radius: 1vmin; }
+.sh-today .sh-day { color: #fff; font-weight: 700; }
+body.light .sh-today { background: #dbe6fb; }
+.ev-day { font-size: 3.4vmin; color: #7fb0ff; margin: 2vmin 0 .6vmin; text-transform: capitalize; }
+.ev-item { font-size: 3.6vmin; padding: .8vmin 0; border-bottom: 1px solid #222; }
+.ev-time { display: inline-block; min-width: 20vmin; color: #aaa; }
+.ev-cal { display: block; font-size: 2.8vmin; color: #777; margin-left: 20vmin; }
+
+#ring { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 20; background: #000; color: #fff;
+  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column;
+  flex-direction: column; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; text-align: center; }
+.rg-ico { font-size: 22vmin; -webkit-animation: rg 1s infinite; animation: rg 1s infinite; }
+.rg-title { font-size: 7vmin; margin: 2vmin 4vmin 5vmin; }
+.rg-row .ap-btn { font-size: 6vmin; padding: 3vmin 7vmin; margin: 2vmin; border-radius: 3vmin; }
+.rg-stop { background: #b3412e !important; border-color: #b3412e !important; color: #fff !important; }
+@-webkit-keyframes rg { 50% { -webkit-transform: scale(1.08); } }
+@keyframes rg { 50% { transform: scale(1.08); } }
+
+/* większe przyciski w aplikacjach (łatwiej trafić palcem) */
+.ap-btn { font-size: 4.6vmin; padding: 2.2vmin 3.4vmin; margin: 1vmin; border-radius: 2vmin; min-height: 11vmin; }
+.ap-tile { width: 30vmin; height: 30vmin; }
+.ap-tile .ap-ico { font-size: 11vmin; }
+.ap-tile .ap-name { font-size: 4.2vmin; }
+.ap-tile .ap-sub { font-size: 3vmin; max-width: 28vmin; }
+.ap-back { font-size: 4.6vmin; }
+.ap-title { font-size: 6vmin; }
+.ap-note { font-size: 3.8vmin; }
+.ap-item-big { font-size: 10vmin; }
+.ap-item-sub { font-size: 3.6vmin; }
+.ap-item .ap-btn { min-width: 16vmin; }
+.ap-station { min-width: 40vmin; padding: 3vmin 3.4vmin; }
+.ap-home { width: 36vmin; min-height: 28vmin; }
+.ap-home .ap-ico { font-size: 10vmin; }
+.ap-home .ap-name { font-size: 4.2vmin; }
+.ap-col .ap-btn { min-width: 18vmin; }
+.ap-month { font-size: 5vmin; }
+.sh-day { font-size: 3.6vmin; }
+.sh-lab { font-size: 3vmin; }
+.ev-item { font-size: 4.2vmin; }
+.ev-day { font-size: 4vmin; }
+.rg-row .ap-btn { font-size: 7vmin; padding: 4vmin 9vmin; }
+body.apps-app #buttons { display: none !important; }
+#apps { background: rgba(0,0,0,.97); }
+.ap-body { padding-bottom: 4vmin; }
+
+.ap-day { padding: 2.2vmin 1.8vmin; min-width: 10.5vmin; margin: .6vmin; }
+.ap-small { font-size: 3.8vmin; padding: 1.6vmin 2.6vmin; min-height: 9vmin; margin: .6vmin; }
+
+/* ---------- PION (telefon trzymany pionowo) ----------
+   W pionie 1vmin = 1% szerokości, a wysokości jest dużo – większy tekst i karty w dwóch kolumnach.
+   Reguły z identyfikatorami, bo wcześniejsze (#card-names itd.) są bardziej szczegółowe niż .card. */
+@media (orientation: portrait) {
+  #screen { padding: 4vmin 4vmin 3vmin; }
+  #clock { -webkit-flex-basis: 100%; flex-basis: 100%; }
+  #dateline { -webkit-flex-basis: auto; flex-basis: auto; margin-top: 1vmin; }  /* temperatura obok daty */
+  #weather-now { font-size: 11vmin; -webkit-align-self: flex-start; align-self: flex-start; margin-top: 2vmin; }
+  #weather-now .wi { font-size: 8vmin; }
+  #weather-now .feels { font-size: 3.4vmin; }
+  #holiday, #garbage-alert { font-size: 5vmin; }
+  #notif-line, #shift-line, #events-line, #chips, #confirm-notice { font-size: 4.2vmin; margin-top: 1.6vmin; }
+  #cards { margin-top: 4vmin; }
+  .card { margin: 0 0 3vmin 0; padding: 3vmin 4vmin; border-radius: 3vmin; }
+  /* siatka 2×2: imieniny | słońce, pogoda | śmieci */
+  #card-names, #card-sun, #card-weather, #card-garbage { -webkit-box-flex: 1; -webkit-flex: 1 1 40vmin; flex: 1 1 40vmin; min-width: 0; }
+  #card-names, #card-weather { margin-right: 3vmin; }
+  .card h2 { font-size: 3.6vmin; margin-bottom: 1.4vmin; }
+  .big { font-size: 6vmin; }
+  .small { font-size: 3.8vmin; }
+  .label { font-size: 3.4vmin; }
+  #forecast li, #garbage li { font-size: 4.2vmin; padding: .6vmin 0; }
+  #forecast .when { min-width: 10vmin; }
+  #forecast .wi { min-width: 8vmin; }
+  #forecast .lo, #forecast .rain { font-size: 3.4vmin; }
+  #garbage li .when { display: block; min-width: 0; font-size: 3.4vmin; }
+  .dot { width: 3.4vmin; height: 3.4vmin; }
+  #status { font-size: 3.2vmin; padding-right: 0; }
+  #buttons button { font-size: 3.8vmin; padding: 2.2vmin 3.6vmin; }
+
+  /* kafelki: dwa w rzędzie, duże */
+  .ap-tile { width: 38vmin; height: 38vmin; margin: 2vmin; }
+  .ap-tile .ap-ico { font-size: 14vmin; }
+  .ap-tile .ap-name { font-size: 5.2vmin; }
+  .ap-tile .ap-sub { font-size: 3.8vmin; max-width: 34vmin; }
+  .ap-head { margin-bottom: 4vmin; }
+  .ap-big { font-size: 22vmin; }
+  .ap-time .ap-big { font-size: 18vmin; }
+  .ap-row { margin: 1.6vmin 0; }
+  .ap-item-big { font-size: 12vmin; }
+  .ap-item-sub { font-size: 4vmin; }
+  .ap-station { min-width: 42vmin; padding: 3.6vmin 3.4vmin; }
+  .ap-home { width: 42vmin; min-height: 34vmin; }
+  .ap-home .ap-ico { font-size: 13vmin; }
+  .ap-home .ap-name { font-size: 4.8vmin; }
+  .sh-hd { font-size: 3.6vmin; }
+  .sh-cell { min-height: 19vmin; padding-top: 1.4vmin; }
+  .sh-day { font-size: 4.4vmin; }
+  .sh-lab { font-size: 3.2vmin; padding: .8vmin .2vmin; white-space: normal; }
+  .ap-month { font-size: 5.6vmin; min-width: 44vmin; }
+  .ev-item { font-size: 4.8vmin; padding: 1.4vmin 0; }
+  .ev-day { font-size: 4.4vmin; }
+  .ev-time { min-width: 24vmin; }
+  .ev-cal { margin-left: 24vmin; font-size: 3.4vmin; }
+  .rg-ico { font-size: 34vmin; }
+  .rg-title { font-size: 8vmin; }
+  .rg-row .ap-btn { font-size: 8vmin; display: block; width: 70vmin; margin: 3vmin auto; }
+}
+
+/* niski ekran w pionie (16:9 i szersze) – mniejsze kafelki, żeby 4 rzędy zmieściły się nad przyciskami */
+@media (orientation: portrait) and (min-aspect-ratio: 10/18) {
+  .ap-tile { width: 31vmin; height: 31vmin; margin: 1.6vmin; }
+  .ap-tile .ap-ico { font-size: 11vmin; }
+  .ap-tile .ap-name { font-size: 4.6vmin; }
+  .ap-tile .ap-sub { font-size: 3.4vmin; }
+  .ap-tiles { padding-bottom: 12vmin; }
+  #cards { margin-top: 2.5vmin; }
+  .card { padding: 2.2vmin 3vmin; margin-bottom: 2vmin; }
+  .big { font-size: 5.4vmin; }
+  .small { font-size: 3.4vmin; }
+  #forecast .lo { display: none; }   /* wąska karta: bez temperatury minimalnej */
+  #notif-line, #shift-line, #events-line, #chips { margin-top: 1vmin; }
+}
+
+/* wydarzenia: święta i widok miesiąca */
+.ev-hol .ev-title { color: #ffb86b; }
+.ev-hol.ev-free .ev-title, .ev-hol.ev-free .ev-time { color: #ff7b7b; }
+.ap-row .on { background: #2b4a7a; border-color: #4a78c0; }
+.ec-cell { display: block; background: transparent; border: 0; border-top: 1px solid #222; border-radius: 0; color: inherit;
+  font: inherit; text-align: center; overflow: hidden; margin: 0; min-width: 0; }
+.ec-cell.sh-today { background: #1b2a44; border-radius: 1vmin; }
+.ec-cell.ec-pick { outline: 2px solid #4a78c0; border-radius: 1vmin; }
+.ec-red .sh-day { color: #ff7b7b; }
+.ec-ev { font-size: 2.3vmin; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: #23314a; border-radius: .6vmin; padding: 0 .4vmin; margin-top: .3vmin; color: #dde6f5; }
+.ec-ev.ec-hol { background: #4a2a1a; color: #ffcf9e; }
+.ec-more { font-size: 2.2vmin; color: #888; }
+body.light .ec-ev { background: #dbe6fb; color: #123; }
+body.light .ec-ev.ec-hol { background: #ffe2c8; color: #5a2a00; }
+@media (orientation: portrait) {
+  .ec-ev { font-size: 2.8vmin; }
+  .ec-more { font-size: 2.8vmin; }
+}
+.ap-btn.ec-cell { padding: .5vmin .3vmin; min-height: 11vmin; margin: 0; font-size: 3vmin; border-radius: 0; }
+@media (orientation: portrait) { .ap-btn.ec-cell { min-height: 19vmin; padding-top: 1.4vmin; } }
+body.apps-app #apps { background: #000; }
+body.light.apps-app #apps { background: #f4f1ea; }
+.ev-time { margin-right: 1.5vmin; }
+/* przełącznik Lista/Kalendarz w nagłówku */
+.ap-head { -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.ap-head .ev-modes { margin: 0 0 0 auto; }
+@media (orientation: portrait) { .ap-head .ev-modes { width: 100%; margin: 2vmin 0 0; } }
+#card-weather { overflow: hidden; }  /* dzień, który się nie zmieści, chowa się pod ramką */
+
+/* kamera */
+#card-camera { -webkit-flex: 2 1 40vmin; flex: 2 1 40vmin; display: -webkit-box; display: -webkit-flex; display: flex;
+  -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; padding-bottom: 1.4vmin; }
+.cam-box { position: relative; -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 18vmin;
+  border-radius: 1.2vmin; overflow: hidden; background: #050505; }
+.cam-media { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; object-fit: contain; }
+.cam-err { opacity: .25; }
+.cam-big { height: 70vh; }
+@media (orientation: portrait) { .cam-big { height: 45vh; } #card-camera { -webkit-flex-basis: 100%; flex-basis: 100%; } }
+
+/* kafelek „Pogoda” – prognoza godzinowa */
+.wx-sum { text-align: center; font-size: 3.6vmin; color: #bbb; margin: 1vmin 0 2vmin; }
+.wx-list { list-style: none; margin: 0; padding: 0; }
+.wx-list li { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center;
+  align-items: center; font-size: 4vmin; padding: .9vmin 1vmin; border-bottom: 1px solid rgba(128,128,128,.25);
+  white-space: nowrap; -webkit-column-break-inside: avoid; break-inside: avoid; page-break-inside: avoid; }
+.wx-list li.wx-now { background: rgba(74,120,192,.25); border-radius: 1vmin; }
+.wx-h { width: 11vmin; color: #aaa; }
+.wx-i { width: 6.5vmin; text-align: center; }
+.wx-t { width: 9vmin; text-align: right; font-weight: 500; margin-right: 1.5vmin; }
+.wx-f { width: 15vmin; color: #888; font-size: 3vmin; }
+.wx-r { width: 19vmin; color: #7fb0ff; font-size: 3.2vmin; }
+.wx-w { color: #999; font-size: 3vmin; }
+body.light .wx-sum, body.light .wx-h { color: #555; }
+body.light .wx-r { color: #2a62c0; }
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) {
+  .wx-list { -webkit-columns: 2; -moz-columns: 2; columns: 2; -webkit-column-gap: 5vmin; column-gap: 5vmin; }
+  .wx-list li { font-size: 3.6vmin; padding: .7vmin .8vmin; }
+}
+.wx-list li.wx-sep { font-size: 3vmin; color: #7fb0ff; border-bottom: 0; padding: 1.4vmin 1vmin .3vmin; }
+
+/* karta „Najbliższe godziny” – jak prognoza dni */
+#card-hourly { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; overflow: hidden; }
+#hourly { list-style: none; }
+#hourly li { font-size: 3.6vmin; padding: 0.4vmin 0; white-space: nowrap; overflow: hidden; }
+#hourly .when { display: inline-block; min-width: 9vmin; margin-right: 1vmin; color: #aaa; }
+#hourly .wi { display: inline-block; min-width: 5.5vmin; }
+#hourly b { font-weight: 500; }
+#hourly .rain { color: #7fb0ff; font-size: 3vmin; }
+body.light #hourly .when { color: #555; }
+@media (orientation: portrait) {
+  #card-hourly { -webkit-box-flex: 1; -webkit-flex: 1 1 40vmin; flex: 1 1 40vmin; min-width: 0; }
+  #hourly li { font-size: 4.2vmin; padding: .6vmin 0; }
+  #hourly .when { min-width: 11vmin; }
+  #hourly .wi { min-width: 8vmin; }
+  #hourly .rain { font-size: 3.4vmin; }
+}
+@media (orientation: portrait) {
+  /* prognoza dni ma szerokość treści (procent opadów nie jest ucinany), sąsiednia karta bierze resztę */
+  #card-weather { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
+}
+
+/* najbliższe godziny: opady i wiatr – w poziomie w jednej linii, w pionie w drugiej (karta jest wąska) */
+#hourly b { display: inline-block; min-width: 6vmin; text-align: right; }
+#hourly .det { margin-left: 1.5vmin; }
+#hourly .rain { display: inline-block; min-width: 9vmin; }
+#hourly .rain.dry { color: #666; }
+#hourly .wind { color: #999; font-size: 3vmin; margin-left: 1vmin; }
+body.light #hourly .rain.dry { color: #999; }
+body.light #hourly .wind { color: #666; }
+@media (orientation: portrait) {
+  #hourly li { padding: .5vmin 0 .8vmin; }
+  #hourly .det { display: block; margin-left: 2vmin; font-size: 3.2vmin; line-height: 1.2; white-space: nowrap; }
+  #hourly .rain, #hourly .wind { font-size: 3.2vmin; min-width: 0; }
+}

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Kalendarz</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div id="screen">
+  <header id="top">
+    <div id="clock"><span id="hm">--:--</span><span id="sec">--</span></div>
+    <div id="dateline">
+      <div id="weekday">&nbsp;</div>
+      <div id="date">&nbsp;</div>
+      <div id="dayinfo">&nbsp;</div>
+    </div>
+    <div id="weather-now" class="hidden"></div>
+  </header>
+
+  <div id="holiday" class="hidden"></div>
+  <div id="garbage-alert" class="hidden"></div>
+  <div id="confirm-notice" class="hidden"></div>
+  <div id="notif-line" class="hidden"></div>
+  <div id="shift-line" class="hidden"></div>
+  <div id="events-line" class="hidden"></div>
+  <div id="chips" class="hidden"></div>
+
+  <main id="cards">
+    <section class="card" id="card-names">
+      <h2>Imieniny</h2>
+      <div class="big" id="names-today">&nbsp;</div>
+      <div class="small">jutro: <span id="names-tomorrow"></span></div>
+    </section>
+
+    <section class="card" id="card-sun">
+      <h2>Słońce <span class="place" id="place"></span></h2>
+      <div class="sunrow">
+        <div><div class="label">wschód</div><div class="big" id="sunrise">--:--</div></div>
+        <div><div class="label">zachód</div><div class="big" id="sunset">--:--</div></div>
+      </div>
+      <div class="small" id="daylen">&nbsp;</div>
+    </section>
+
+    <section class="card hidden" id="card-weather">
+      <h2>Pogoda</h2>
+      <ul id="forecast"></ul>
+    </section>
+
+    <section class="card hidden" id="card-hourly">
+      <h2>Najbliższe godziny</h2>
+      <ul id="hourly"></ul>
+    </section>
+
+    <section class="card hidden" id="card-camera">
+      <h2 id="cam-title">Kamera</h2>
+      <div class="cam-box" id="cam-main"></div>
+    </section>
+
+    <section class="card hidden" id="card-garbage">
+      <h2>Odbiór śmieci</h2>
+      <ul id="garbage"></ul>
+      <div id="garbage-end" class="hidden"></div>
+    </section>
+  </main>
+
+  <footer id="status">
+    <span id="net"></span>
+    <span id="snd"></span>
+    <span id="sync"></span>
+  </footer>
+</div>
+
+<div id="dim"></div>
+<div id="apps" class="hidden"></div>
+<div id="ring" class="hidden"></div>
+<audio id="radio-audio" preload="none"></audio>
+
+<div id="loginscreen">
+  <div id="mini-hm">--:--</div>
+  <button id="login-big" type="button">Zaloguj</button>
+  <div id="legal-links"><a href="/regulamin">Regulamin</a> · <a href="/polityka-prywatnosci">Polityka prywatności</a></div>
+</div>
+
+<div id="buttons">
+  <button id="acct" type="button">Zaloguj</button>
+  <button id="fs" type="button" aria-label="Pełny ekran">⛶ Pełny ekran</button>
+</div>
+
+<script src="/static/imieniny.js"></script>
+<script src="/static/auth.js"></script>
+<script src="/static/sound.js"></script>
+<script src="/static/app.js"></script>
+<script src="/static/apps.js"></script>
+</body>
+</html>

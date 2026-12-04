@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pl" class="scroll">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Co nowego – Kalendarz</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/ustawienia.css">
+</head>
+<body class="settings">
+<div id="wrap" class="doc">
+  <header>
+    <a href="/ustawienia" class="back">← Ustawienia</a>
+    <h1>Co nowego</h1>
+    <p class="hint">Lista zmian w kalendarzu – od najnowszych. Strona kalendarza aktualizuje się sama
+      w nocy (między 3:30 a 4:00) albo po odświeżeniu.</p>
+  </header>
+
+  <section>
+    <h2>3 grudnia 2026</h2>
+    <ul>
+      <li>Naprawiono: w budziku zamiast dni powtarzania (np. „codziennie”, „pn–pt”) pojawiał się napis „12 miesiącach”.</li>
+      <li><b>Wielkość imienin</b> – nowe ustawienie w „Wygląd ekranu”. Imiona, które nie mieszczą się w karcie
+        (np. po włączeniu pełnego ekranu), są teraz automatycznie zmniejszane.</li>
+      <li><b>Pogoda godzinowa po swojemu</b> – możesz wybrać, ile pozycji pokazywać (domyślnie tyle, ile się zmieści)
+        i co ile godzin: co 1, 2, 3 albo 4 h. Przy dłuższych odstępach widać najwyższą szansę opadów, ich sumę
+        i najsilniejszy wiatr z całego przedziału.</li>
+      <li><b>🕐 Najbliższe godziny na ekranie</b> – w ustawieniach „Pokazuj na ekranie” nowa opcja „pogoda godzinowa”:
+        karta z prognozą co godzinę – ikona, temperatura, szansa i ilość opadów oraz wiatr (pokazuje tyle godzin, ile się zmieści). Najwięcej miejsca będzie,
+        gdy wyłączysz np. imieniny albo odbiór śmieci.</li>
+      <li><b>🌡 Pogoda godzinowa</b> – nowy kafelek „Pogoda” z prognozą na każdą godzinę: temperatura, odczuwalna,
+        szansa i ilość opadów oraz wiatr, na dziś i kolejne dni. Otwiera się też po dotknięciu karty z prognozą.</li>
+      <li>Przycisk <b>„↻ Odśwież aplikację”</b> obok „Zapisz” w ustawieniach – pobiera najnowszą wersję kalendarza
+        (przydaje się w zainstalowanej aplikacji, gdzie nie ma przycisku odświeżania przeglądarki).</li>
+      <li><b>Cichsze radio</b> – na dole skali głośności są drobne kroki: 25, 20, 15, 10, 5, 3, 2 i 1% – do słuchania nocą.</li>
+      <li><b>📷 Podgląd z kamery</b> (Zaawansowane, beta) – kafelek „Kamera” i opcjonalnie karta na ekranie głównym.
+        Działa z adresem https z Home Assistant, go2rtc, Frigate i podobnych; obraz pobiera telefon bezpośrednio.</li>
+      <li><b>⭐ Popularne polskie stacje</b> – w ustawieniach radia przycisk z listą ponad 30 sprawdzonych stacji
+        (Polskie Radio Jedynka–Czwórka i 24, RMF, ZET, Antyradio, ESKA, TOK FM, Radio 357, Nowy Świat i inne),
+        które telefon gra bezpośrednio. Pasujące stacje są też na górze wyników wyszukiwania.</li>
+      <li><b>📻 Radio dla wszystkich</b> – kafelek „Radio” jest teraz domyślnie włączony, a ustawienia radia są w zwykłej
+        sekcji „Radio”. Telefon gra stacje bezpośrednio (⚡). Stacje nadające tylko przez http można włączyć
+        w „Zaawansowane” → „Radio przez serwer”.</li>
+      <li><b>Dłuższa prognoza pogody</b> – do 6 dni, tyle ile zmieści się na ekranie.</li>
+      <li>Nowa strona <a href="/pomoc"><b>Pomoc i triki</b></a> (link na dole ustawień) – m.in. jak zrobić własny
+        harmonogram odbioru śmieci, gdy Twojej gminy nie ma na kiedysmieci.info.</li>
+      <li><b>Harmonogram śmieci ze zdjęcia</b> – ChatGPT, Gemini lub Claude odczyta terminy z papierowego harmonogramu
+        albo PDF, a wynik <b>wkleisz</b> w ustawieniach („✍ Wklej harmonogram”). Gotowe polecenie jest w
+        <a href="/pomoc#ai">pomocy</a>.</li>
+      <li>W pomocy: jak <a href="/pomoc#instalacja">zainstalować kalendarz jak aplikację</a> na Androidzie, iPhonie i komputerze.</li>
+      <li>Plik z harmonogramem śmieci może mieć <b>terminy powtarzające się</b> (np. „co 2 tygodnie w piątek”
+        z Kalendarza Google) – kalendarz rozpisze je na rok do przodu.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>2 grudnia 2026</h2>
+    <h3 class="sub">📅 Wydarzenia i święta</h3>
+    <ul>
+      <li>Kafelek <b>„Wydarzenia”</b> pokazuje <b>polskie święta</b> – dni wolne na czerwono. Można to wyłączyć
+        w ustawieniach (sekcja „Kalendarz Google”). Nie trzeba już dodawać kalendarza świąt z Google.</li>
+      <li>Nowy <b>widok kalendarza</b> w „Wydarzeniach” – przełącznik „☰ Lista / 📅 Kalendarz”, miesiąc jak w grafiku.
+        Dotknij dnia, aby zobaczyć szczegóły.</li>
+      <li>W ustawieniach wybierzesz, <b>jak daleko</b> pokazywać wydarzenia: od 7 dni do roku do przodu.</li>
+      <li>Nowa opcja: na ekranie głównym obok dzisiejszych pokazuj też <b>jutrzejsze wydarzenia</b>
+        (ustawienia, sekcja „Kalendarz Google”).</li>
+    </ul>
+    <h3 class="sub">🧩 Kafelki z aplikacjami</h3>
+    <ul>
+      <li>Dotknięcie ekranu kalendarza pokazuje <b>kafelki</b>: ⏱ Minutnik, ⏰ Budzik, 🗓 Grafik pracy, 📅 Wydarzenia,
+        a po włączeniu także 📻 Radio i 🏠 Dom (Smart Home). Po 10 s bez dotyku kalendarz wraca sam.</li>
+      <li><b>Minutnik</b> – gotowe czasy (także 40 min) i szybkie dodawanie: +10 s, +1, +5, +10 min.</li>
+      <li><b>Budziki</b> – ustawisz na kalendarzu albo w ustawieniach, z drzemką i wyborem dźwięku.</li>
+      <li><b>Grafik pracy</b> – cykl zmian jak w generatorze grafiku, widok miesiąca i „dziś / jutro” na ekranie głównym.</li>
+      <li><b>Kalendarz Google</b> (i inne .ics) – dzisiejsze wydarzenia na ekranie głównym.</li>
+      <li>Kafelek <b>⚙ Ustawienia</b> – szybkie przejście do ustawień.</li>
+      <li>Większe przyciski w aplikacjach – łatwiej trafić palcem.</li>
+    </ul>
+    <h3 class="sub">⚙ Zaawansowane (beta)</h3>
+    <ul>
+      <li>Powiadomienia, radio i Smart Home są w zwiniętej sekcji <b>„Zaawansowane”</b> na dole ustawień.</li>
+      <li><b>Radio</b> włączasz polem „Włącz radio” w tej sekcji. Stacje oznaczone <b>⚡ bezpośrednio</b> telefon gra sam –
+        działają najpewniej i są w wyszukiwarce na górze.</li>
+      <li><b>Smart Home</b> – własne przyciski wywołujące link (np. scena Tuya, webhook) w kafelku „Dom”.</li>
+    </ul>
+    <h3 class="sub">💛 Wspieraj</h3>
+    <ul>
+      <li>Nowa strona <b>„Wspieraj”</b> (przycisk 💛 na górze ustawień) – jeśli kupujesz na Allegro, zakupy przez
+        polecane tam oferty pomagają utrzymać serwer i nic Cię dodatkowo nie kosztują.</li>
+    </ul>
+    <h3 class="sub">🔔 Powiadomienia</h3>
+    <ul>
+      <li><b>Historia</b> wszystkich komunikatów z ostatnich 30 dni i <b>filtr</b> – odznacz rodzaj, którego nie chcesz
+        widzieć ani słyszeć (np. „kamera online”).</li>
+      <li><b>Godziny ciszy</b> – np. 22:00–7:00 bez dźwięku powiadomień.</li>
+      <li>Najkrótszy odstęp sprawdzania powiadomień to 15 sekund.</li>
+    </ul>
+    <h3 class="sub">📱 Ekran</h3>
+    <ul>
+      <li>Obsługa <b>pionowego</b> ustawienia telefonu – wszystko się mieści, godzina sama dopasowuje rozmiar.</li>
+      <li>Kalendarz nie wychodzi już z pełnego ekranu po nocnej aktualizacji. Najlepiej działa uruchomiony z ikony
+        („Dodaj do ekranu głównego”) – wtedy nie ma też komunikatu „przesuń palcem, aby zamknąć pełny ekran”.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>1 grudnia 2026</h2>
+    <ul>
+      <li>Start kalendarza: zegar, data, święta, imieniny, wschód i zachód słońca, pogoda, odbiór śmieci,
+        powiadomienia, ochrona ekranu przed wypaleniem.</li>
+      <li><a href="/regulamin">Regulamin</a> i <a href="/polityka-prywatnosci">polityka prywatności</a>.</li>
+    </ul>
+  </section>
+
+  <footer class="legal-foot"><a href="/regulamin">Regulamin</a> · <a href="/polityka-prywatnosci">Polityka prywatności</a></footer>
+</div>
+</body>
+</html>

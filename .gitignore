@@ -1,0 +1,9 @@
+node_modules/
+www/
+dist/
+_serwer/
+*.jks
+*.keystore
+klucz/
+.idea/
+.vscode/

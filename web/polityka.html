@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pl" class="scroll">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Polityka prywatności – Kalendarz</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/ustawienia.css">
+</head>
+<body class="settings">
+<div id="wrap" class="doc">
+  <header>
+    <a href="/" class="back">← Kalendarz</a>
+    <h1>Polityka prywatności</h1>
+    <p class="hint">Wersja z dnia 2 grudnia 2026 r. · <a href="/regulamin">Regulamin</a></p>
+  </header>
+
+  <section>
+    <h2>1. Administrator danych</h2>
+    <p>Administratorem danych osobowych użytkowników serwisu Kalendarz dostępnego pod adresem
+      <b>kalendarz.d4g.pl</b> („Serwis”) jest <b>Daniel Głaska</b>, kontakt: <a href="mailto:daniel@d4g.pl">daniel@d4g.pl</a>.</p>
+    <p>Serwis jest darmowym narzędziem hobbystycznym, prowadzonym przez osobę prywatną.</p>
+  </section>
+
+  <section>
+    <h2>2. Jakie dane, po co i na jakiej podstawie</h2>
+    <ul>
+      <li><b>Adres e-mail</b> – do logowania bez hasła (wysyłka jednorazowego kodu i linku),
+        prowadzenia konta oraz okresowych wiadomości „nadal używasz kalendarza?”.
+        Podstawa: wykonanie umowy o świadczenie usługi (art. 6 ust. 1 lit. b RODO).</li>
+      <li><b>Zalogowane urządzenia</b> – nazwa urządzenia ustalona z informacji o przeglądarce (np. „Android – Chrome”),
+        data zalogowania i ostatniego połączenia. Token urządzenia, kod i link logowania przechowujemy wyłącznie
+        jako skrót kryptograficzny. Cel: utrzymanie zalogowania i możliwość wylogowania urządzeń w ustawieniach.
+        Podstawa: wykonanie umowy.</li>
+      <li><b>Ustawienia kalendarza</b> – nazwa miejscowości i jej współrzędne (wpisane ręcznie, wybrane z listy
+        albo – tylko po Twoim kliknięciu i zgodzie przeglądarki – pobrane z lokalizacji urządzenia),
+        wygląd ekranu, harmonogram odbioru odpadów z wgranego pliku .ics, link do powiadomień, jeśli go podasz,
+        historia pobranych z niego komunikatów i Twój filtr (które rodzaje ukrywać), a także ustawienia kafelków:
+        budziki, lista stacji radiowych, grafik pracy, przyciski Smart Home (opis i link), adresy kalendarzy (np. tajny adres iCal Google)
+        oraz adresy podglądu kamer (obraz z kamery pobiera bezpośrednio Twoje urządzenie – nie przechodzi przez serwer Serwisu).
+        Cel: wyświetlanie kalendarza zgodnie z Twoimi ustawieniami. Podstawa: wykonanie umowy.</li>
+      <li><b>Dane techniczne</b> – adres IP, data i godzina żądania oraz informacje o przeglądarce w logach serwera,
+        a także – tymczasowo, w pamięci serwera – liczba prób wysłania kodu i logowania.
+        Cel: bezpieczeństwo i ochrona przed nadużyciami. Podstawa: prawnie uzasadniony interes administratora
+        (art. 6 ust. 1 lit. f RODO).</li>
+    </ul>
+    <p>Podanie adresu e-mail jest dobrowolne, ale bez niego nie da się zalogować. Nie podejmujemy wobec Ciebie
+      decyzji w sposób zautomatyzowany i nie profilujemy Cię.</p>
+  </section>
+
+  <section>
+    <h2>3. Jak długo przechowujemy dane</h2>
+    <ul>
+      <li>Konto i jego ustawienia – dopóki korzystasz z Serwisu. Co około 30 dni wysyłamy e-mail z prośbą
+        o potwierdzenie, że nadal używasz kalendarza. Jeśli przez 60 dni od ostatniego potwierdzenia lub
+        logowania nie klikniesz linku ani się nie zalogujesz, konto, ustawienia i lista urządzeń są
+        <b>automatycznie usuwane</b>.</li>
+      <li>Historia powiadomień – 30 dni (najwyżej 300 wpisów); możesz ją wyczyścić w ustawieniach.</li>
+      <li>Kod logowania – 10 minut, link logowania – 30 minut (oba jednorazowe).</li>
+      <li>Wylogowane urządzenie – usuwane od razu.</li>
+      <li>Liczniki prób logowania w pamięci serwera – do 1 godziny.</li>
+      <li>Logi serwera – przez ograniczony czas potrzebny ze względów bezpieczeństwa.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>4. Komu przekazujemy dane</h2>
+    <p>Dane nie są sprzedawane ani udostępniane w celach marketingowych. Przechowywane są na serwerze
+      administratora w Polsce. Wiadomości e-mail wysyła serwer pocztowy administratora.</p>
+    <p>Serwis łączy się z zewnętrznymi usługami <b>ze swojego serwera</b>, więc nie przekazuje im Twojego adresu IP ani e-maila:</p>
+    <ul>
+      <li><b>Open-Meteo</b> (open-meteo.com) – do wyszukiwania miejscowości (wysyłana jest wpisana nazwa)
+        i prognozy pogody (wysyłane są współrzędne miejscowości);</li>
+      <li><b>Radio Browser</b> (radio-browser.info) – do wyszukiwania stacji radiowych (wysyłana jest wpisana nazwa).
+        Dźwięk stacji (https) Twoje urządzenie pobiera <b>bezpośrednio od nadawcy</b> – nadawca widzi wtedy Twój adres IP,
+        jak przy każdym radiu internetowym. Tylko po włączeniu opcji „Radio przez serwer” stacje http płyną przez serwer
+        kalendarza (nadawca widzi wtedy adres serwera);</li>
+      <li><b>linki Smart Home i kalendarzy</b>, które sam podasz – serwer wywołuje je po dotknięciu przycisku
+        lub pobiera z nich wydarzenia (przez 15 minut trzymane tylko w pamięci serwera);</li>
+      <li><b>adres powiadomień</b>, który sam podasz (np. ntfy.sh lub Twój panel kamer) – serwer pobiera
+        z niego listę zdarzeń i przekazuje ją na Twój ekran.</li>
+    </ul>
+    <p>Na stronie potwierdzenia „nadal używam” i na stronie „Wspieraj” (/wspieraj) wyświetlany jest baner z ofertami Allegro (linki partnerskie
+      Allegro Share) pobierany z serwera administratora (api-allegro.d4g.pl). Kliknięcie oferty przenosi do serwisu Allegro,
+      który przetwarza dane na własnych zasadach.</p>
+  </section>
+
+  <section>
+    <h2>5. Pliki cookie i pamięć urządzenia</h2>
+    <ul>
+      <li>W <b>pamięci przeglądarki</b> (localStorage) zapisujemy token zalogowania urządzenia, Twój adres e-mail
+        (żeby nie wpisywać go ponownie), kopię ustawień i wydarzeń, stan minutnika i drzemki – dzięki temu kalendarz działa także bez internetu.
+        Aplikacja jest też zapisywana w pamięci podręcznej przeglądarki (service worker).</li>
+      <li>Jeden <b>niezbędny plik cookie sesji</b> – tylko gdy logujesz się linkiem z e-maila
+        (np. na komputerze), ważny do 30 dni.</li>
+      <li>Nie używamy cookie reklamowych ani narzędzi analitycznych firm trzecich.</li>
+    </ul>
+    <p>Dane w pamięci urządzenia usuniesz, wylogowując urządzenie lub czyszcząc dane strony w przeglądarce.</p>
+  </section>
+
+  <section>
+    <h2>6. Twoje prawa</h2>
+    <p>Masz prawo do dostępu do swoich danych, ich sprostowania, usunięcia, ograniczenia przetwarzania,
+      przeniesienia oraz wniesienia sprzeciwu wobec przetwarzania opartego na prawnie uzasadnionym interesie.
+      Aby skorzystać z tych praw albo usunąć konto od razu, napisz na
+      <a href="mailto:daniel@d4g.pl">daniel@d4g.pl</a> z adresu e-mail przypisanego do konta.</p>
+    <p>Masz też prawo wnieść skargę do Prezesa Urzędu Ochrony Danych Osobowych
+      (<a href="https://uodo.gov.pl" target="_blank" rel="noopener">uodo.gov.pl</a>).</p>
+  </section>
+
+  <section>
+    <h2>7. Zmiany polityki</h2>
+    <p>O istotnych zmianach tej polityki poinformujemy zalogowanych użytkowników e-mailem.
+      Aktualna wersja jest zawsze dostępna pod adresem <a href="/polityka-prywatnosci">kalendarz.d4g.pl/polityka-prywatnosci</a>.</p>
+  </section>
+</div>
+</body>
+</html>

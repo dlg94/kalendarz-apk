@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kalendarz</string>
+    <string name="title_activity_main">Kalendarz</string>
+    <string name="package_name">pl.d4g.kalendarz</string>
+    <string name="custom_url_scheme">pl.d4g.kalendarz</string>
+</resources>

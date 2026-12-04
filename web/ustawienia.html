@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pl" class="scroll">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Ustawienia – Kalendarz</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/ustawienia.css">
+</head>
+<body class="settings">
+<div id="wrap">
+  <header>
+    <a href="/" class="back">← Kalendarz</a>
+    <a href="/wspieraj" class="support-bubble" title="Wspieraj projekt, kupując na Allegro">💛 Wspieraj
+      <span class="bubble">Wspieraj projekt, kupując na Allegro</span></a>
+    <h1>Ustawienia</h1>
+    <div id="who"></div>
+  </header>
+
+  <div id="flash" class="hidden"></div>
+
+  <div id="content" class="hidden">
+    <section>
+      <h2>Ustawienia na komputerze</h2>
+      <p class="hint">Wyślemy link na Twój e-mail – otworzysz go na komputerze bez wpisywania kodu.</p>
+      <button type="button" id="sendlink" class="kal-btn">📧 Wyślij link do ustawień</button>
+    </section>
+
+    <section>
+      <h2>Miejscowość</h2>
+      <p class="hint">Do wschodów i zachodów słońca oraz pogody. Wpisz nazwę i wybierz z listy.</p>
+      <div class="searchrow">
+        <input id="city-q" placeholder="np. Kraków, Zakopane, Ustrzyki Dolne" maxlength="60" autocomplete="off">
+        <button type="button" id="city-find" class="kal-btn kal-primary">🔎 Szukaj</button>
+      </div>
+      <ul id="city-list"></ul>
+      <label>Nazwa na ekranie<input id="place" maxlength="60"></label>
+      <div class="row">
+        <label>Szerokość (lat)<input id="lat" inputmode="decimal"></label>
+        <label>Długość (lon)<input id="lon" inputmode="decimal"></label>
+      </div>
+      <button type="button" id="geo" class="kal-btn">📍 Użyj lokalizacji tego urządzenia</button>
+    </section>
+
+    <section>
+      <h2>Odbiór śmieci</h2>
+      <p class="hint">Na <a href="https://kiedysmieci.info/harmonogram.html" target="_blank" rel="noopener">kiedysmieci.info</a>
+        wybierz swoją ulicę → „Eksport pliku do kalendarza” → wgraj pobrany plik <b>.ics</b> tutaj.
+        Nowy plik podmienia tylko terminy ze swojego zakresu dat.
+        Twojej gminy tam nie ma? Zobacz <a href="/pomoc#smieci">jak zrobić własny harmonogram</a>.</p>
+      <div id="g-info" class="hint"></div>
+      <div id="g-types"></div>
+      <ul id="g-list"></ul>
+      <button type="button" id="g-more" class="kal-btn kal-link hidden"></button><br>
+      <label class="kal-btn kal-primary filebtn">📂 Wgraj plik .ics
+        <input type="file" id="g-file" accept=".ics,text/calendar"></label>
+      <button type="button" id="g-clear" class="kal-btn hidden">Usuń harmonogram</button>
+      <details class="g-paste">
+        <summary>✍ Wklej harmonogram – np. odczytany przez ChatGPT, Gemini lub Claude ze zdjęcia</summary>
+        <p class="hint">Każdy termin w osobnym wierszu: <b>04.12.2026 Zmieszane</b>. Możesz też wkleić treść pliku .ics.
+          Gotowe polecenie dla AI: <a href="/pomoc#ai">Pomoc → harmonogram przez AI</a>.</p>
+        <textarea id="g-paste" rows="6" placeholder="04.12.2026 Zmieszane&#10;10.12.2026 Plastik i metal"></textarea>
+        <button type="button" id="g-paste-go" class="kal-btn kal-primary">Wczytaj</button>
+      </details>
+    </section>
+
+    <section>
+      <h2>Wygląd ekranu</h2>
+      <label>Motyw
+        <select id="theme"><option value="dark">ciemny</option><option value="light">jasny</option></select>
+      </label>
+      <div class="row">
+        <label>Wielkość godziny
+          <select id="d-clock_size" class="pct"></select></label>
+        <label>Wielkość daty
+          <select id="d-date_size" class="pct"></select></label>
+        <label>Wielkość imienin
+          <select id="d-names_size" class="pct"></select></label>
+      </div>
+      <div class="hint">Imiona, które nie mieszczą się w karcie, i tak są automatycznie zmniejszane.</div>
+      <label>Grubość cyfr godziny
+        <select id="d-clock_weight">
+          <option value="200">cienka (domyślnie)</option><option value="300">lekka</option>
+          <option value="400">normalna</option><option value="600">pogrubiona</option><option value="800">gruba</option>
+        </select></label>
+      <label class="check"><input type="checkbox" id="d-show_seconds"> Pokazuj sekundy</label>
+      <div class="hint" style="margin:10px 0 4px">Pokazuj na ekranie:</div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="d-show_holiday"> święta</label>
+        <label class="check"><input type="checkbox" id="d-show_names"> imieniny</label>
+        <label class="check"><input type="checkbox" id="d-show_sun"> słońce</label>
+        <label class="check"><input type="checkbox" id="d-show_garbage"> odbiór śmieci</label>
+        <label class="check"><input type="checkbox" id="d-show_notif"> powiadomienia</label>
+        <label class="check"><input type="checkbox" id="d-show_weather"> temperatura teraz</label>
+        <label class="check"><input type="checkbox" id="d-show_forecast"> prognoza pogody</label>
+        <label class="check" title="Najlepiej, gdy wyłączysz np. imieniny albo odbiór śmieci – wtedy jest więcej miejsca">
+          <input type="checkbox" id="d-show_hourly"> pogoda godzinowa</label>
+      </div>
+      <div class="row">
+        <label>Pogoda godzinowa – ile pozycji
+          <select id="d-hourly_count">
+            <option value="0">auto – ile się zmieści</option><option value="2">2</option><option value="3">3</option>
+            <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+            <option value="8">8</option><option value="10">10</option><option value="12">12</option>
+          </select></label>
+        <label>co ile godzin
+          <select id="d-hourly_step">
+            <option value="1">co 1 h</option><option value="2">co 2 h</option>
+            <option value="3">co 3 h</option><option value="4">co 4 h</option>
+          </select></label>
+      </div>
+      <div class="hint">Przy 2–4 h: temperatura na początku przedziału, a opady (najwyższa szansa i suma mm)
+        i wiatr (najsilniejszy) z całego przedziału.</div>
+      <label>Telefon pobiera zmiany ustawień co
+        <select id="refresh">
+          <option value="10">10 minut</option><option value="15">15 minut</option><option value="30">30 minut</option>
+          <option value="60">60 minut (domyślnie)</option><option value="120">2 godziny</option>
+          <option value="240">4 godziny</option><option value="720">12 godzin</option><option value="1440">24 godziny</option>
+        </select></label>
+      <p class="hint">Zmiany zapisane tutaj pojawią się na telefonie najpóźniej po tym czasie (albo od razu po odświeżeniu strony na telefonie).
+        Przy włączonych powiadomieniach docierają szybciej – razem z nimi.</p>
+    </section>
+
+    <section>
+      <h2>Ochrona ekranu</h2>
+      <p class="hint">Ekran świecący cały czas może się „wypalić” (zostają ślady cyfr). Pomaga przesuwanie obrazu i przyciemnianie nocą.</p>
+      <label>Przesuwanie obrazu co minutę
+        <select id="d-shift">
+          <option value="0">wyłączone</option><option value="4">małe (±4 px)</option>
+          <option value="10">średnie (±10 px)</option><option value="20">duże (±20 px)</option>
+        </select></label>
+      <label class="check"><input type="checkbox" id="d-night_dim"> Przyciemniaj nocą</label>
+      <div class="row">
+        <label>od godziny<select id="d-night_from" class="hours"></select></label>
+        <label>do godziny<select id="d-night_to" class="hours"></select></label>
+        <label>przyciemnienie
+          <select id="d-night_level">
+            <option value="30">30%</option><option value="50">50%</option>
+            <option value="70">70%</option><option value="85">85%</option>
+          </select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="d-night_clock_only"> Nocą pokazuj tylko godzinę</label>
+    </section>
+
+    <section>
+      <h2>Kafelki na kalendarzu</h2>
+      <p class="hint">Dotknięcie ekranu kalendarza pokazuje kafelki z aplikacjami (ostatni – „Wstecz”, po 10 s bez dotyku
+        powrót sam). Zaznacz, które mają być widoczne. „Wydarzenia” pokazują polskie święta i kalendarze dodane niżej. Radio włączasz w sekcji „Radio”, „Dom” (Smart Home) – w „Zaawansowane”.</p>
+      <div class="checks" id="ap-tiles"></div>
+    </section>
+
+    <section>
+      <h2>⏰ Budziki</h2>
+      <p class="hint">Dzwoni telefon z kalendarzem (strona musi być otwarta). Najpewniej działa po
+        „Dodaj do ekranu głównego” – wtedy przeglądarka nie blokuje dźwięku. Budziki można też dodawać na samym kalendarzu.</p>
+      <div id="ap-alarms"></div>
+      <button type="button" id="ap-alarm-add" class="kal-btn">+ Dodaj budzik</button>
+    </section>
+
+    <section id="ap-radio-box">
+      <h2>📻 Radio</h2>
+      <p class="hint">Wyszukaj stację (baza Radio Browser) albo wklej link do strumienia (.mp3, .aac, .m3u, .pls, .m3u8).
+        Stacje możesz też wybrać jako dźwięk budzika. Telefon łączy się ze stacją sam (<b>⚡ bezpośrednio</b>) –
+        dlatego wyszukiwarka pokazuje stacje nadające przez https.</p>
+      <label class="check"><input type="checkbox" id="ap-radio-on"> Włącz radio (kafelek „Radio” na kalendarzu)</label>
+      <div id="ap-radio-body" class="hidden">
+      <div class="searchrow">
+        <input id="ap-radio-q" placeholder="np. RMF, Trójka, Eska" maxlength="60" autocomplete="off">
+        <select id="ap-radio-cc" class="cc"><option value="PL">PL</option><option value="">wszystkie</option></select>
+        <button type="button" id="ap-radio-find" class="kal-btn kal-primary">🔎 Szukaj</button>
+      </div>
+      <button type="button" id="ap-radio-popular" class="kal-btn">⭐ Popularne polskie stacje</button>
+      <ul id="ap-radio-results" class="ap-ul"></ul>
+      <div class="row">
+        <label>Nazwa<input id="ap-radio-name" maxlength="60" placeholder="Moje radio"></label>
+        <label>Link do strumienia<input id="ap-radio-url" placeholder="https://…" inputmode="url"></label>
+      </div>
+      <button type="button" id="ap-radio-add" class="kal-btn">+ Dodaj z linku</button>
+      <h3 class="sub">Moje stacje</h3>
+      <ul id="ap-stations" class="ap-ul"></ul>
+      <audio id="ap-radio-test" preload="none"></audio>
+      </div>
+    </section>
+
+    <section>
+      <h2>🗓 Grafik pracy</h2>
+      <p class="hint">Tak jak w <a href="https://pliki.d4g.pl/udost/generator-grafik.html" target="_blank" rel="noopener">generatorze grafiku</a>:
+        data pierwszego dnia cyklu i kolejne dni cyklu, oddzielone przecinkami (puste lub „wolne” = wolne).
+        Cykl powtarza się w nieskończoność.</p>
+      <div class="row">
+        <label>Pierwszy dzień cyklu<input type="date" id="ap-sh-start"></label>
+      </div>
+      <label>Cykl<input id="ap-sh-cycle" placeholder="1zm, 2zm, wolne, wolne"></label>
+      <button type="button" id="ap-sh-p4" class="kal-btn">Preset: 4 dni</button>
+      <button type="button" id="ap-sh-p21" class="kal-btn">Preset: 3 tygodnie (21 dni)</button>
+      <p class="hint" id="ap-sh-preview"></p>
+      <label class="check"><input type="checkbox" id="ap-sh-main"> Pokazuj „dziś / jutro” na ekranie głównym</label>
+    </section>
+
+    <section>
+      <h2>📅 Kalendarz Google</h2>
+      <p class="hint">W Kalendarzu Google na komputerze: ⚙ Ustawienia → wybierz kalendarz po lewej →
+        „Integracja kalendarza” → skopiuj <b>„Tajny adres w formacie iCal”</b> i wklej tutaj.
+        Działa też link .ics z innych kalendarzy (Outlook, iCloud). Wydarzenia odświeżają się co 15 minut.</p>
+      <div id="ap-ics"></div>
+      <button type="button" id="ap-ics-add" class="kal-btn">+ Dodaj kalendarz</button>
+      <button type="button" id="ap-ics-test" class="kal-btn">🔎 Sprawdź</button>
+      <p class="hint" id="ap-ics-result"></p>
+      <label>Kafelek „Wydarzenia” pokazuje
+        <select id="ap-ev-days">
+          <option value="7">7 dni do przodu</option><option value="14">2 tygodnie do przodu</option>
+          <option value="31">miesiąc do przodu</option><option value="92">3 miesiące do przodu</option>
+          <option value="183">pół roku do przodu</option><option value="365">rok do przodu</option>
+        </select></label>
+      <label class="check"><input type="checkbox" id="ap-ev-hol"> Pokazuj polskie święta w kafelku „Wydarzenia”
+        (wbudowane – nie trzeba dodawać kalendarza świąt z Google)</label>
+      <label class="check"><input type="checkbox" id="ap-ev-main"> Pokazuj dzisiejsze wydarzenia na ekranie głównym</label>
+      <label class="check"><input type="checkbox" id="ap-ev-tom"> …i jutrzejsze (cały dzień, nie tylko wieczorem)</label>
+    </section>
+
+    <details id="adv-box" class="adv">
+      <summary>⚙ Zaawansowane <span class="beta">beta</span></summary>
+      <p class="hint">Funkcje w fazie testów: powiadomienia z kamer/ntfy, radio przez serwer, podgląd kamery i przyciski Smart Home.</p>
+
+    <section>
+      <h2>Powiadomienia</h2>
+      <p class="hint">Link (https://…) do listy zdarzeń w JSON – np. z panelu kamer
+        (<code>…/api/recent-notifications?t=TOKEN</code>) albo temat ntfy (<code>https://ntfy.sh/twoj-temat</code>).
+        Najnowsze zdarzenie pojawi się pod datą, przez 10 minut wyróżnione.</p>
+      <label>Link<input id="notif" placeholder="https://…" inputmode="url"></label>
+      <label>Telefon sprawdza powiadomienia co
+        <select id="notif-poll">
+          <option value="3">3 sekundy</option><option value="5">5 sekund</option>
+          <option value="10">10 sekund</option><option value="15">15 sekund</option>
+          <option value="30">30 sekund</option><option value="60">1 minutę</option>
+          <option value="120">2 minuty</option><option value="300">5 minut</option>
+          <option value="600">10 minut</option><option value="1800">30 minut</option>
+          <option value="3600">1 godzinę</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="notif-sound"> 🔔 Dźwięk przy nowym powiadomieniu</label>
+      <div class="row">
+        <label>Dźwięk<select id="d-sound"></select></label>
+        <label>Powtórzenia
+          <select id="d-sound_repeat">
+            <option value="1">1 raz</option><option value="2">2 razy</option><option value="3">3 razy</option>
+            <option value="5">5 razy</option><option value="10">10 razy</option>
+          </select></label>
+      </div>
+      <p class="hint">Na telefonie dźwięk włącza się po pierwszym dotknięciu ekranu kalendarza (wymóg przeglądarki).</p>
+      <label class="check"><input type="checkbox" id="d-quiet"> 🌙 Wyciszaj dźwięk w godzinach</label>
+      <div class="row">
+        <label>od godziny<select id="d-quiet_from" class="hours"></select></label>
+        <label>do godziny<select id="d-quiet_to" class="hours"></select></label>
+      </div>
+      <p class="hint">W godzinach ciszy powiadomienia nadal pojawiają się na ekranie, tylko bez dźwięku.</p>
+      <button type="button" id="notif-test" class="kal-btn">🔎 Sprawdź link</button>
+      <button type="button" id="sound-test" class="kal-btn">🔊 Odtwórz dźwięk</button>
+      <div id="notif-result" class="hint"></div>
+    </section>
+
+    <section id="nh-box">
+      <h2>Historia i filtr powiadomień</h2>
+      <p class="hint">Wszystkie komunikaty z linku z ostatnich 30 dni – także te ukryte filtrem.
+        Odznacz rodzaj, którego nie chcesz widzieć ani słyszeć na kalendarzu (np. „kamera online”). Zmiana zapisuje się od razu.</p>
+      <div id="nh-kinds"></div>
+      <ul id="nh-list"></ul>
+      <button type="button" id="nh-more" class="kal-btn kal-link hidden"></button><br>
+      <button type="button" id="nh-refresh" class="kal-btn">↻ Odśwież</button>
+      <button type="button" id="nh-clear" class="kal-btn">Wyczyść historię</button>
+    </section>
+
+    <section>
+      <h2>📻 Radio przez serwer</h2>
+      <p class="hint">Niektóre stacje nadają tylko przez http – telefon nie może ich zagrać sam, więc dźwięk musi
+        iść przez serwer kalendarza. Po włączeniu wyszukiwarka pokaże też takie stacje (oznaczone „przez serwer”),
+        a stacja ⚡, która na Twoim telefonie nie zagra, spróbuje przez serwer. Liczba takich strumieni naraz jest
+        ograniczona – w godzinach szczytu radio przez serwer może być chwilowo niedostępne.</p>
+      <label class="check"><input type="checkbox" id="ap-radio-proxy"> Pozwól grać radio przez serwer (stacje http)</label>
+    </section>
+
+    <section id="ap-cam-box">
+      <h2>📷 Kamera – podgląd</h2>
+      <p class="hint">Podgląd z Twojej kamery w kafelku „Kamera” i (opcjonalnie) w pasie kart na ekranie głównym.
+        Potrzebny jest adres <b>https</b> do obrazu lub strumienia – np. z <b>Home Assistant</b>, <b>go2rtc</b>,
+        <b>Frigate</b>, <b>Scrypted</b> albo kamery, która sama go udostępnia. Kamery z aplikacji (np. LSC Smart Connect,
+        Tuya) trzeba najpierw dodać do takiego systemu. Obraz pobiera <b>telefon bezpośrednio</b> z tego adresu –
+        nie przechodzi przez serwer kalendarza. Adres http:// (np. 192.168…) nie zadziała na stronie https.
+        Kamery na baterii lepiej pokazywać jako „zdjęcie” rzadko odświeżane albo tylko w kafelku.</p>
+      <div id="ap-cams"></div>
+      <button type="button" id="ap-cam-add" class="kal-btn">+ Dodaj kamerę</button>
+      <label class="check"><input type="checkbox" id="ap-cam-main"> Pokazuj pierwszą kamerę na ekranie głównym (w pasie kart)</label>
+    </section>
+
+    <section>
+      <h2>🏠 Smart Home</h2>
+      <p class="hint">Przyciski w kafelku „Dom”. Każdy wywołuje link (np. scena w panelu kamer/Tuya, webhook IFTTT,
+        Home Assistant przez https). Link wywołuje serwer kalendarza – telefon go nie zna. Działają tylko adresy publiczne.</p>
+      <div id="ap-home"></div>
+      <button type="button" id="ap-home-add" class="kal-btn">+ Dodaj przycisk</button>
+    </section>
+    </details>
+
+    <div class="saverow">
+      <button type="button" id="save" class="kal-btn kal-primary">Zapisz</button>
+      <button type="button" id="app-reload" class="kal-btn" title="Pobierz najnowszą wersję kalendarza i przeładuj">↻ Odśwież aplikację</button>
+      <span id="save-info"></span>
+    </div>
+
+    <section>
+      <h2>Zalogowane urządzenia</h2>
+      <ul id="devices"></ul>
+    </section>
+
+    <section id="admin-box" class="hidden">
+      <h2>Administrator</h2>
+      <a href="/admin" class="kal-btn kal-primary adminlink">📊 Panel admina – statystyki i użytkownicy</a>
+    </section>
+
+    <button type="button" id="logout" class="kal-btn">Wyloguj to urządzenie</button>
+  </div>
+  <footer class="legal-foot"><a href="/pomoc">❓ Pomoc i triki</a> · <a href="/wspieraj">💛 Wspieraj</a> · <a href="/zmiany">Co nowego</a> · <a href="/regulamin">Regulamin</a> · <a href="/polityka-prywatnosci">Polityka prywatności</a></footer>
+</div>
+<script src="/static/auth.js"></script>
+<script src="/static/sound.js"></script>
+<script src="/static/ustawienia.js"></script>
+<script src="/static/ustawienia-apps.js"></script>
+</body>
+</html>

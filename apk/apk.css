@@ -1,0 +1,3 @@
+/* Wersja APK: aplikacja sama jest pełnoekranowa (MainActivity), nie ma kont ani serwera. */
+#fs, #loginscreen, #login-big, #confirm-notice, .badge-proxy, .adminlink { display: none !important; }
+#who { display: none !important; }

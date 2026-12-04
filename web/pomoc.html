@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pl" class="scroll">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Pomoc i triki – Kalendarz</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/ustawienia.css">
+</head>
+<body class="settings">
+<div id="wrap" class="doc">
+  <header>
+    <a href="/ustawienia" class="back">← Ustawienia</a>
+    <h1>Pomoc i triki</h1>
+    <p class="hint">Jak najlepiej ustawić kalendarz i co zrobić, gdy coś nie działa.
+      Spis: <a href="#instalacja">instalacja</a> · <a href="#telefon">telefon</a> · <a href="#smieci">odbiór śmieci</a> · <a href="#kafelki">kafelki</a> ·
+<a href="#ai">harmonogram przez AI</a> ·
+      <a href="#powiadomienia">powiadomienia</a> · <a href="#problemy">problemy</a> · <a href="#kontakt">kontakt</a></p>
+  </header>
+
+  <section id="instalacja">
+    <h2>⬇ Zainstaluj kalendarz jak aplikację</h2>
+    <p>Kalendarz można zainstalować jak zwykłą aplikację – bez sklepu Google Play i App Store. Dostaje własną ikonę,
+      otwiera się na pełnym ekranie i działa szybciej, bo główne pliki trzyma w telefonie (bez internetu pokaże
+      ostatnio pobrane dane).</p>
+    <ul>
+      <li><b>Android (Chrome):</b> otwórz kalendarz.d4g.pl → menu <b>⋮</b> → <b>„Zainstaluj aplikację”</b>
+        albo <b>„Dodaj do ekranu głównego”</b>. Czasem Chrome sam pokaże propozycję instalacji na dole ekranu.</li>
+      <li><b>iPhone / iPad (Safari):</b> przycisk <b>Udostępnij</b> (kwadrat ze strzałką) → <b>„Do ekranu początkowego”</b>.</li>
+      <li><b>Komputer (Chrome, Edge):</b> ikona instalacji na końcu paska adresu (monitor ze strzałką) albo menu →
+        „Zainstaluj Kalendarz” / „Aplikacje → Zainstaluj tę witrynę jako aplikację”.</li>
+    </ul>
+    <p class="hint">Zainstalowana aplikacja to ta sama strona – zalogowanie, ustawienia i aktualizacje działają tak samo. Na iPhonie aplikacja z ekranu początkowego ma osobną pamięć – zaloguj się w niej jeszcze raz kodem z e-maila.
+      Odinstalujesz ją jak każdą aplikację (przytrzymaj ikonę → Odinstaluj / Usuń).</p>
+  </section>
+
+  <section id="telefon">
+    <h2>📱 Stary telefon jako kalendarz</h2>
+    <ul>
+      <li><b>Uruchamiaj z ikony.</b> W Chrome: menu ⋮ → „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.
+        Kalendarz otwiera się wtedy od razu na pełnym ekranie, bez paska adresu i bez komunikatu
+        „przesuń palcem, aby zamknąć pełny ekran”.</li>
+      <li><b>Ekran zawsze włączony.</b> Kalendarz sam prosi telefon, żeby nie wygaszał ekranu. Jeśli mimo to gaśnie:
+        Ustawienia Androida → Wyświetlacz → Wygaszanie ekranu – ustaw najdłuższy czas. Na podłączonym do ładowarki
+        telefonie pomaga też opcja „Pozostaw ekran włączony podczas ładowania” (Opcje programisty).</li>
+      <li><b>Ochrona ekranu.</b> W ustawieniach („Ochrona ekranu”) możesz przyciemnić ekran nocą albo pokazywać w nocy
+        tylko godzinę – mniej świeci w sypialni i wolniej zużywa ekran.</li>
+      <li><b>Pionowo czy poziomo</b> – oba ustawienia działają, wszystko dopasowuje się samo. Rozmiar godziny i daty
+        zmienisz w „Wygląd ekranu”.</li>
+      <li><b>Ustawienia wygodniej na komputerze:</b> sekcja „Ustawienia na komputerze” wyśle Ci link na e-mail –
+        bez wpisywania kodu.</li>
+    </ul>
+  </section>
+
+  <section id="smieci">
+    <h2>🗑 Odbiór śmieci – gdy Twojej gminy nie ma na kiedysmieci.info</h2>
+    <p>Kalendarz potrzebuje pliku <b>.ics</b> z terminami. Najprościej pobrać go z
+      <a href="https://kiedysmieci.info/harmonogram.html" target="_blank" rel="noopener">kiedysmieci.info</a>.
+      Jeśli Twojej miejscowości tam nie ma, masz kilka wyjść:</p>
+    <h3 class="sub">1. Strona gminy lub firmy wywozowej</h3>
+    <p>Sprawdź stronę gminy (zakładka „Odpady” / „Harmonogram”) albo firmy, która odbiera śmieci. Czasem jest tam
+      przycisk „Dodaj do kalendarza” / „Eksport .ics” – taki plik wgrywasz w ustawieniach, w sekcji „Odbiór śmieci”.</p>
+    <h3 class="sub">2. Własny harmonogram w Kalendarzu Google (najczęściej działa)</h3>
+    <ol>
+      <li>Na komputerze otwórz <a href="https://calendar.google.com" target="_blank" rel="noopener">Kalendarz Google</a>
+        → po lewej „Inne kalendarze” → <b>+</b> → „Utwórz nowy kalendarz”, nazwij go np. „Śmieci”.</li>
+      <li>Dodaj wydarzenia <b>całodniowe</b> w tym kalendarzu, w tytule wpisz rodzaj odpadów, np.
+        <b>Zmieszane</b>, <b>Plastik i metal</b>, <b>Papier</b>, <b>Szkło</b>, <b>Bio</b>, <b>Gabaryty</b>.
+        Po takich nazwach kalendarz sam dobierze kolor kropki.</li>
+      <li>Jeśli odbiór jest regularny, ustaw <b>powtarzanie</b> (np. „co 2 tygodnie w piątek”) – nie trzeba wpisywać
+        każdego terminu osobno. Nieregularne terminy z papierowego harmonogramu po prostu wpisz po kolei.</li>
+      <li>W ustawieniach tego kalendarza (⚙ → wybierz „Śmieci” po lewej → „Integracja kalendarza”) skopiuj
+        <b>„Tajny adres w formacie iCal”</b> i otwórz go w przeglądarce – pobierze się plik <b>.ics</b>.</li>
+      <li>W ustawieniach kalendarza d4g.pl, w sekcji „Odbiór śmieci”, kliknij <b>„📂 Wgraj plik .ics”</b> i wybierz ten plik.
+        Terminy powtarzające się kalendarz rozpisze na rok do przodu – po roku albo po zmianie harmonogramu
+        wgraj plik ponownie.</li>
+    </ol>
+    <p class="hint">Ten sam tajny adres możesz też dodać w sekcji „Kalendarz Google” – wtedy terminy pojawią się
+      w kafelku „Wydarzenia” i odświeżają się same, ale nie będzie ich w karcie „Odbiór śmieci”.</p>
+    <h3 class="sub">3. Ukryj to, czego nie potrzebujesz</h3>
+    <p>Po wgraniu pliku w sekcji „Odbiór śmieci” możesz odznaczyć rodzaje, których nie chcesz widzieć
+      (np. „Termin płatności”).</p>
+  </section>
+
+  <section id="ai">
+    <h2>🤖 Harmonogram śmieci przez AI – ze zdjęcia albo PDF</h2>
+    <p>Masz papierowy harmonogram albo PDF z gminy? ChatGPT, Gemini lub Claude odczyta z niego terminy.</p>
+    <ol>
+      <li>Zrób zdjęcie harmonogramu (albo pobierz PDF ze strony gminy).</li>
+      <li>W ChatGPT, Gemini lub Claude dołącz zdjęcie/PDF i wklej polecenie poniżej
+        (wpisz swój adres, jeśli harmonogram ma kilka rejonów).</li>
+      <li>Skopiuj odpowiedź – samą listę dat.</li>
+      <li>W ustawieniach → „Odbiór śmieci” → <b>„✍ Wklej harmonogram”</b> → wklej → <b>„Wczytaj”</b>.</li>
+      <li>Przejrzyj terminy w ustawieniach – AI czasem źle odczyta datę ze zdjęcia.</li>
+    </ol>
+    <pre class="prompt" id="ai-prompt">Poniżej (lub na załączonym zdjęciu/PDF) jest harmonogram odbioru odpadów.
+Mój adres / rejon: [WPISZ ULICĘ LUB REJON, jeśli harmonogram ma kilka].
+Wypisz WSZYSTKIE terminy od dziś do końca harmonogramu, po jednym w wierszu,
+w formacie: DD.MM.RRRR Rodzaj
+Rodzaje nazywaj krótko: Zmieszane, Plastik i metal, Papier, Szkło, Bio,
+Gabaryty, Popiół, Elektroodpady. Jeśli jednego dnia są dwa rodzaje – dwa wiersze.
+Nie dodawaj żadnych komentarzy, nagłówków ani podsumowania – tylko lista.
+Jeśli jakaś data jest nieczytelna, pomiń ją i na końcu napisz „SPRAWDŹ: …”.</pre>
+    <button type="button" id="ai-copy" class="kal-btn kal-primary">📋 Kopiuj polecenie</button>
+    <a class="kal-btn" href="/static/harmonogram-ai.md" download="harmonogram-ai.md">⬇ Instrukcja .md</a>
+    <p class="hint">Jeśli AI poda gotowy plik .ics do pobrania – też dobrze, wgraj go przyciskiem „📂 Wgraj plik .ics”.</p>
+  </section>
+
+  <section id="kafelki">
+    <h2>🧩 Kafelki – triki</h2>
+    <ul>
+      <li><b>Dotknij ekranu kalendarza</b>, żeby pokazać kafelki. Po 10 s bez dotyku kalendarz wraca sam.</li>
+      <li><b>Minutnik</b> – dotknij gotowego czasu, a w trakcie dodawaj +1 / +5 / +10 min. Gdy dzwoni, ekran się rozjaśnia.</li>
+      <li><b>Budzik</b> działa, gdy strona kalendarza jest otwarta. Dźwięk wymaga jednego dotknięcia ekranu po
+        uruchomieniu (tak działają przeglądarki) – najlepiej uruchamiać kalendarz z ikony.</li>
+      <li><b>Grafik pracy</b> – w ustawieniach wpisz datę pierwszego dnia cyklu i kolejne zmiany po przecinku,
+        np. „1zm, 2zm, wolne, wolne”. Są też gotowe wzory (4 dni, 21 dni).</li>
+      <li><b>Wydarzenia</b> – przycisk „📅 Kalendarz” pokazuje cały miesiąc; dotknij dnia, aby zobaczyć szczegóły.
+        Jak daleko w przód – wybierzesz w ustawieniach.</li>
+      <li><b>Radio</b> (sekcja „Zaawansowane”) – wybieraj stacje z oznaczeniem <b>⚡ bezpośrednio</b>, działają najpewniej.
+        Stację możesz ustawić jako dźwięk budzika.</li>
+    </ul>
+  </section>
+
+  <section id="powiadomienia">
+    <h2>🔔 Powiadomienia</h2>
+    <ul>
+      <li>Za dużo dźwięków (np. „kamera online” w nocy)? W „Historia i filtr powiadomień” odznacz ten rodzaj
+        – przestanie się pokazywać i dzwonić.</li>
+      <li><b>Godziny ciszy</b> – np. 22:00–7:00: powiadomienia nadal się pokazują, ale bez dźwięku.</li>
+    </ul>
+  </section>
+
+  <section id="problemy">
+    <h2>🛠 Gdy coś nie działa</h2>
+    <ul>
+      <li><b>Nie widzę nowej funkcji</b> – kalendarz w pełnym ekranie aktualizuje się w nocy (między 3:30 a 4:00), żeby nie
+        wychodzić z pełnego ekranu w dzień. Chcesz od razu? W ustawieniach kliknij <b>„↻ Odśwież aplikację”</b>
+        (obok „Zapisz”) i wróć do kalendarza.</li>
+      <li><b>Nie ma pogody / zły wschód słońca</b> – sprawdź „Miejscowość” w ustawieniach.</li>
+      <li><b>Kalendarz się wylogował</b> – zaloguj się ponownie kodem z e-maila. Konto jest aktywne, dopóki co 30 dni
+        klikniesz „Tak, nadal używam” w mailu.</li>
+      <li><b>Brak dźwięku</b> – dotknij raz ekranu kalendarza (przeglądarka blokuje dźwięk do pierwszego dotknięcia)
+        i sprawdź głośność multimediów w telefonie.</li>
+    </ul>
+  </section>
+
+  <section id="kontakt">
+    <h2>✉ Kontakt</h2>
+    <p>Masz pytanie albo pomysł na nową funkcję? Napisz: <a href="mailto:daniel@d4g.pl">daniel@d4g.pl</a>.
+      Zobacz też, <a href="/zmiany">co nowego</a> w kalendarzu.</p>
+  </section>
+
+  <footer class="legal-foot"><a href="/wspieraj">💛 Wspieraj</a> · <a href="/zmiany">Co nowego</a> ·
+    <a href="/regulamin">Regulamin</a> · <a href="/polityka-prywatnosci">Polityka prywatności</a></footer>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('ai-copy');
+  b.onclick = function () {
+    var text = document.getElementById('ai-prompt').textContent;
+    function ok() { b.innerHTML = '✓ Skopiowano'; setTimeout(function () { b.innerHTML = '📋 Kopiuj polecenie'; }, 2500); }
+    function legacy() {
+      var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); ok(); } catch (e) { b.innerHTML = 'Zaznacz tekst i skopiuj ręcznie'; }
+      document.body.removeChild(t);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, legacy);
+    else legacy();
+  };
+})();
+</script>
+</body>
+</html>

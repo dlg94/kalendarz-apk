@@ -1,0 +1,17 @@
+{
+  "appId": "pl.d4g.kalendarz",
+  "appName": "Kalendarz",
+  "webDir": "www",
+  "backgroundColor": "#000000",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}

@@ -1,0 +1,68 @@
+# Kalendarz – aplikacja Android (APK)
+
+Kiosk-kalendarz z [kalendarz.d4g.pl](https://kalendarz.d4g.pl) jako **samodzielna aplikacja** –
+bez konta, bez logowania i **bez serwera d4g.pl**. Wszystkie ustawienia są w telefonie.
+
+## Jak to działa
+
+| Folder | Co zawiera |
+|---|---|
+| `web/` | kopia `static/` z serwera (kiosk, ustawienia, pomoc) – **bez zmian** |
+| `apk/` | pliki tylko dla aplikacji: `local-api.js` („serwer w telefonie”), `apk.css`, regulamin i polityka bez kont |
+| `scripts/build-web.mjs` | składa `web/` + `apk/` → `www/` i zamienia adresy serwera (`/static/…`, `/ustawienia`) na pliki lokalne |
+| `android/` | projekt Capacitor (pełny ekran, ekran nie gaśnie, dźwięk bez dotknięcia, lokalizacja) |
+| `.github/workflows/android.yml` | GitHub buduje APK przy każdym pushu |
+
+`local-api.js` podmienia `KalAuth.api` – kod kiosku wywołuje te same `/api/...` co na serwerze,
+ale odpowiada telefon (logika przeniesiona z `app.py`: ustawienia, wygląd, kafelki, budziki, harmonogram
+śmieci z .ics / listy, kalendarze .ics z RRULE, pogoda i miejscowości z Open-Meteo, Radio Browser,
+Smart Home, powiadomienia z linku). Zapytania do internetu idą natywnie (CapacitorHttp) – bez CORS.
+W aplikacji radio gra też stacje `http://` bez serwera.
+
+Nie ma w aplikacji: logowania e-mailem, listy urządzeń, panelu admina, maili „nadal używasz?”.
+Strona „Wspieraj” otwiera się w przeglądarce (kalendarz.d4g.pl/wspieraj) – to jedyny link do serwera
+i nie jest potrzebny do działania.
+
+## Pobranie APK
+
+- **Actions** → ostatnia kompilacja → *Artifacts* → `Kalendarz-1.0.N` (zip z APK).
+- **Wydanie**: `git tag v1.0.1 && git push --tags` → zakładka **Releases** z plikiem `Kalendarz-1.0.1.apk`.
+
+## Klucz podpisu (sekrety GitHuba)
+
+Żeby każda nowa wersja instalowała się „na” poprzednią, APK musi być zawsze podpisany tym samym kluczem.
+W repo: **Settings → Secrets and variables → Actions → New repository secret**:
+
+| Sekret | Wartość |
+|---|---|
+| `KEYSTORE_BASE64` | plik .jks zakodowany base64 |
+| `KEYSTORE_PASSWORD` | hasło klucza |
+| `KEY_ALIAS` | `kalendarz` |
+| `KEY_PASSWORD` | hasło klucza |
+
+Klucz leży **poza repozytorium** – zrób jego kopię zapasową;
+bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji. Bez sekretów GitHub zbuduje tylko APK debug.
+
+## Aktualizacja z serwera
+
+```bash
+scripts/pobierz-z-serwera.sh   # web/ ← static/ z serwera
+npm run build                  # www/
+git commit -am "Aktualizacja z serwera" && git push
+```
+
+Jeśli na serwerze doszedł nowy endpoint `/api/...`, dopisz go w `apk/local-api.js` (funkcja `route`).
+
+## Kompilacja na komputerze (opcjonalnie)
+
+```bash
+npm ci
+npm run sync                         # www/ + kopiowanie do android/
+cd android && gradlew assembleDebug  # wymaga Android SDK i Javy 21 (np. z Android Studio)
+```
+
+## Ograniczenia
+
+- Budzik, minutnik i radio działają, gdy aplikacja jest otwarta na ekranie (tryb kiosku) –
+  to nie jest budzik systemowy.
+- Strefa czasowa wydarzeń z .ics: czas z `TZID` jest liczony jako czas telefonu (dla Polski bez różnicy).
