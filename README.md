@@ -3,6 +3,18 @@
 Kiosk-kalendarz z [kalendarz.d4g.pl](https://kalendarz.d4g.pl) jako **samodzielna aplikacja** –
 bez konta, bez logowania i **bez serwera d4g.pl**. Wszystkie ustawienia są w telefonie.
 
+## ⬇ Pobierz
+
+**[Kalendarz.apk – najnowsza wersja](https://github.com/dlg94/kalendarz-apk/releases/latest/download/Kalendarz.apk)**
+· [wszystkie wersje](https://github.com/dlg94/kalendarz-apk/releases)
+
+1. Otwórz link na telefonie z Androidem (8.0 lub nowszy) i pobierz plik.
+2. Otwórz pobrany plik – Android zapyta o zgodę na instalację z przeglądarki/menedżera plików: zezwól.
+3. Aktualizacja: pobierz nowszy plik z tego samego linku i zainstaluj „na” starą wersję – ustawienia zostają.
+
+Aplikacja jest darmowa, bez reklam i bez konta. Wersja w przeglądarce (iPhone, iPad, komputer):
+[kalendarz.d4g.pl](https://kalendarz.d4g.pl).
+
 ## Jak to działa
 
 | Folder | Co zawiera |
@@ -45,10 +57,11 @@ położenie i widoczność ustawia `apk/rtsp.js` (chowa obraz, gdy kafelek znika
 Login i hasło w adresie: `rtsp://login:hasło@192.168.1.21:554/…` (Basic i Digest). Połączenie przez TCP,
 po zerwaniu ponowna próba co 5 s, bez dźwięku. H.265 zależy od telefonu – na starszym lepiej strumień H.264 (często „substream”).
 
-## Pobranie APK
+## Wydania
 
-- **Actions** → ostatnia kompilacja → *Artifacts* → `Kalendarz-1.0.N` (zip z APK).
-- **Wydanie**: `git tag v1.0.1 && git push --tags` → zakładka **Releases** z plikiem `Kalendarz-1.0.1.apk`.
+- Każdy push do `main` → APK testowe w **Actions** → *Artifacts* (tylko dla zalogowanych na GitHubie).
+- **Wydanie dla wszystkich**: `git tag v1.0.1 && git push --tags` → **Releases** z plikami `Kalendarz.apk`
+  (stały link „najnowsza wersja” powyżej) i `Kalendarz-1.0.1.apk`. Przed wydaniem dopisz wpis w `apk/zmiany.html`.
 
 ## Podpis APK
 

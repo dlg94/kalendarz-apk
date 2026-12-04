@@ -76,9 +76,19 @@ jobs:
           name: Kalendarz-${{ env.APP_VERSION_NAME }}
           path: dist/*.apk
 
+      # Kalendarz.apk – stała nazwa, żeby link .../releases/latest/download/Kalendarz.apk zawsze dawał najnowszą wersję
+      - name: Plik do wydania
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: cp dist/Kalendarz-*.apk dist/Kalendarz.apk
+
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.apk
+          body: |
+            **Pobierz:** [Kalendarz.apk](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Kalendarz.apk) – otwórz plik na telefonie z Androidem i zezwól na instalację z tego źródła.
+            Nowa wersja instaluje się „na” poprzednią – ustawienia zostają.
+
+            Co nowego: zobacz w aplikacji → Ustawienia → „Co nowego”.
           generate_release_notes: true
