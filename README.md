@@ -67,3 +67,7 @@ cd android && gradlew assembleDebug  # wymaga Android SDK i Javy 21 (np. z Andro
 - Budzik, minutnik i radio działają, gdy aplikacja jest otwarta na ekranie (tryb kiosku) –
   to nie jest budzik systemowy.
 - Strefa czasowa wydarzeń z .ics: czas z `TZID` jest liczony jako czas telefonu (dla Polski bez różnicy).
+
+## Licencja
+
+MIT – zob. [LICENSE](LICENSE). Biblioteki: Capacitor (MIT), qrcode (MIT).

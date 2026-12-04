@@ -9,7 +9,7 @@
     "sync": "node scripts/build-web.mjs && cap sync android",
     "apk": "node scripts/build-web.mjs && cap sync android && cd android && gradlew assembleDebug"
   },
-  "license": "UNLICENSED",
+  "license": "MIT",
   "dependencies": {
     "@capacitor/android": "^9.0.0",
     "@capacitor/core": "^9.0.0"
