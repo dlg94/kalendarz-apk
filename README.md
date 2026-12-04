@@ -37,6 +37,14 @@ wpisujesz PIN i edytujesz te same ustawienia co na telefonie – zmiany trafiaj�
 - `apk/remote.js` – na komputerze: okno PIN-u zamiast logowania e-mailem.
 - Domyślnie wyłączony; stan zapamiętany (wstaje razem z aplikacją). Połączenie po http – tylko w domowej sieci.
 
+## Kamery
+
+W aplikacji kamera może mieć adres `http://` (sieć domowa), `https://` albo **`rtsp://`**.
+RTSP odtwarza natywnie Media3 ExoPlayer (`KalRtspPlugin.java`) – widok leży nad WebView w miejscu kafelka,
+położenie i widoczność ustawia `apk/rtsp.js` (chowa obraz, gdy kafelek znika albo zasłania go okno/budzik).
+Login i hasło w adresie: `rtsp://login:hasło@192.168.1.21:554/…` (Basic i Digest). Połączenie przez TCP,
+po zerwaniu ponowna próba co 5 s, bez dźwięku. H.265 zależy od telefonu – na starszym lepiej strumień H.264 (często „substream”).
+
 ## Pobranie APK
 
 - **Actions** → ostatnia kompilacja → *Artifacts* → `Kalendarz-1.0.N` (zip z APK).

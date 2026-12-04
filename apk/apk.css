@@ -24,3 +24,9 @@
 #remote-box .rm-url { font-size: 22px; font-weight: 600; color: #7cc4ff; margin: 2px 0 8px; user-select: all; }
 #remote-box .rm-pin { font-size: 22px; letter-spacing: 3px; color: #ffd35c; }
 #remote-box #rm-qr svg { width: 180px; height: 180px; background: #fff; border-radius: 8px; display: block; margin: 8px 0; }
+
+/* Kamera RTSP: prostokąt pod natywnym odtwarzaczem (rtsp.js) */
+.cam-rtsp { display: flex; align-items: center; justify-content: center; text-align: center; background: #0b0b0b;
+  color: #888; font-size: 14px; padding: 8px; box-sizing: border-box; min-height: 160px; width: 100%; height: 100%; }
+.cam-rtsp small { font-size: 12px; color: #666; }
+.cam-prev .cam-rtsp { aspect-ratio: 16 / 9; height: auto; }

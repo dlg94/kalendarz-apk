@@ -50,8 +50,22 @@ function apkTexts(t) {
     ['nie przechodzi przez serwer kalendarza.', 'nie przechodzi przez żaden serwer.'],
     ['Link wywołuje serwer kalendarza – telefon go nie zna. Działają tylko adresy publiczne.',
       'Link wywołuje telefon – działają też adresy w sieci domowej (np. http://192.168… Home Assistant).'],
+    // podgląd w ustawieniach: http/https, a dla kamer RTSP natywny odtwarzacz (apk/rtsp.js + KalRtspPlugin.java)
     [String.raw`if (!/^https:\/\//.test(c.url || '')) { flash('Adres musi zaczynać się od https://', true); return; }`,
-      String.raw`if (!/^https?:\/\//.test(c.url || '')) { flash('Adres musi zaczynać się od http:// lub https://', true); return; }`],
+      String.raw`if (!/^(https?|rtsps?):\/\//.test(c.url || '')) { flash('Adres musi zaczynać się od http://, https:// lub rtsp://', true); return; }`],
+    [String.raw`if (ty === 'page') m = el('iframe',`,
+      String.raw`if (ty === 'rtsp' || /^rtsp/i.test(c.url)) m = window.KalRtspMedia ? KalRtspMedia(c) : el('div', {}, 'RTSP – podgląd tylko w aplikacji');
+        else if (ty === 'page') m = el('iframe',`],
+    // kafelek / karta kamery na kiosku
+    [String.raw`  function camMedia(c) {
+    var m;
+`, String.raw`  function camMedia(c) {
+    var m;
+    if (c.type === 'rtsp' && window.KalRtspMedia) return KalRtspMedia(c);
+`],
+    ["['page', 'Strona z podglądem (go2rtc, Home Assistant…)']];",
+      "['page', 'Strona z podglądem (go2rtc, Home Assistant…)'], ['rtsp', 'Kamera RTSP (rtsp://login:hasło@192.168…)']];"],
+    ["'Adres podglądu (https)'", "'Adres podglądu (http, https albo rtsp://)'"],
   ];
   for (const [a, b] of rep) t = t.split(a).join(b);
   return t;
@@ -66,7 +80,7 @@ for (const f of readdirSync(OUT)) {
     html = html.replace('</head>', '<link rel="stylesheet" href="apk.css">\n</head>');
     // „serwer w telefonie” zaraz po auth.js (podmienia KalAuth.api); strony bez auth.js – na końcu.
     // Mini serwer WWW podmienia ten znacznik na remote.js, gdy stronę otwiera komputer.
-    const local = '<script src="local-api.js"></script>\n<script src="remote-admin.js"></script>';
+    const local = '<script src="local-api.js"></script>\n<script src="remote-admin.js"></script>\n<script src="rtsp.js"></script>';
     if (/<script src="auth\.js"><\/script>/.test(html)) html = html.replace(/(<script src="auth\.js"><\/script>)/, '$1\n' + local);
     else html = html.replace('</body>', local + '\n</body>');
     // „Wspieraj” = okno z kodem QR + dymek na kiosku raz na 1–2 miesiące

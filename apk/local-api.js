@@ -12,7 +12,7 @@
   var POLL_CHOICES = [3, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
   var SOUNDS = ['dingdong', 'chime', 'beep', 'bell', 'alarm'];
   var TILES = ['timer', 'alarm', 'radio', 'shift', 'home', 'events', 'camera', 'weather'];
-  var CAMERA_TYPES = ['image', 'mjpeg', 'hls', 'page'];
+  var CAMERA_TYPES = ['image', 'mjpeg', 'hls', 'page', 'rtsp'];
   var EVENTS_DAYS = [7, 14, 31, 92, 183, 365];
   var HISTORY_KEEP = 300, HISTORY_DAYS = 30;
 
@@ -220,9 +220,13 @@
       out.cameras = [];
       for (i = 0; i < raw.cameras.length && i < 4; i++) {
         var cam = raw.cameras[i];
-        if (!cam || typeof cam !== 'object' || !httpUrl(cam.url)) continue;  // w aplikacji także http (kamery w sieci domowej)
-        out.cameras.push({ name: s(cam.name, 40) || 'Kamera', url: httpUrl(cam.url),
-          type: inArr(CAMERA_TYPES, cam.type) ? cam.type : 'image', refresh: clamp(toInt(cam.refresh, 10) || 10, 2, 300) });
+        if (!cam || typeof cam !== 'object') continue;
+        // w aplikacji także http (kamery w sieci domowej) i rtsp:// (natywny odtwarzacz)
+        var rtsp = cam.type === 'rtsp' || /^rtsps?:\/\//i.test(s(cam.url, 500));
+        var curl = rtsp ? (/^rtsps?:\/\/./i.test(s(cam.url, 500)) ? s(cam.url, 500) : '') : httpUrl(cam.url);
+        if (!curl) continue;
+        out.cameras.push({ name: s(cam.name, 40) || 'Kamera', url: curl,
+          type: rtsp ? 'rtsp' : inArr(CAMERA_TYPES, cam.type) ? cam.type : 'image', refresh: clamp(toInt(cam.refresh, 10) || 10, 2, 300) });
       }
     }
     if (raw.camera_main !== undefined) out.camera_main = !!raw.camera_main;
