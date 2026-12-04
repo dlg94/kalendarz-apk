@@ -50,20 +50,14 @@ po zerwaniu ponowna próba co 5 s, bez dźwięku. H.265 zależy od telefonu – 
 - **Actions** → ostatnia kompilacja → *Artifacts* → `Kalendarz-1.0.N` (zip z APK).
 - **Wydanie**: `git tag v1.0.1 && git push --tags` → zakładka **Releases** z plikiem `Kalendarz-1.0.1.apk`.
 
-## Klucz podpisu (sekrety GitHuba)
+## Podpis APK
 
-Żeby każda nowa wersja instalowała się „na” poprzednią, APK musi być zawsze podpisany tym samym kluczem.
-W repo: **Settings → Secrets and variables → Actions → New repository secret**:
+Wydania są podpisane kluczem autora – dzięki temu nowa wersja instaluje się „na” poprzednią.
+Klucz nie jest częścią repozytorium; GitHub Actions dostaje go z sekretów repozytorium
+(`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`).
 
-| Sekret | Wartość |
-|---|---|
-| `KEYSTORE_BASE64` | plik .jks zakodowany base64 |
-| `KEYSTORE_PASSWORD` | hasło klucza |
-| `KEY_ALIAS` | `kalendarz` |
-| `KEY_PASSWORD` | hasło klucza |
-
-Klucz leży **poza repozytorium** – zrób jego kopię zapasową;
-bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji. Bez sekretów GitHub zbuduje tylko APK debug.
+W forku bez tych sekretów GitHub zbuduje APK debug. Żeby budować własne podpisane wydania, utwórz własny klucz
+(`keytool -genkeypair …`) i dodaj go jako te same sekrety (plik .jks zakodowany base64).
 
 ## Teksty w aplikacji
 
@@ -77,7 +71,7 @@ bez niego nie da się wydać aktualizacji dla zainstalowanych aplikacji. Bez sek
 ## Aktualizacja z serwera
 
 ```bash
-scripts/pobierz-z-serwera.sh   # web/ ← static/ z serwera
+scripts/pobierz-z-serwera.sh   # web/ ← static/ z serwera (adres SSH w pliku .serwer, poza repo)
 npm run build                  # www/
 git commit -am "Aktualizacja z serwera" && git push
 ```
