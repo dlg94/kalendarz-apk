@@ -19,3 +19,8 @@
   box-shadow: 0 4px 18px rgba(0,0,0,.6); }
 .sup-bubble .sup-b-txt { flex: 1; }
 .sup-bubble .sup-x { padding-left: 12px; padding-right: 12px; }
+
+/* Zarządzanie z komputera (remote-admin.js) */
+#remote-box .rm-url { font-size: 22px; font-weight: 600; color: #7cc4ff; margin: 2px 0 8px; user-select: all; }
+#remote-box .rm-pin { font-size: 22px; letter-spacing: 3px; color: #ffd35c; }
+#remote-box #rm-qr svg { width: 180px; height: 180px; background: #fff; border-radius: 8px; display: block; margin: 8px 0; }

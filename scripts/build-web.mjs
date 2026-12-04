@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
+import { build } from 'esbuild';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = join(ROOT, 'web');
@@ -40,18 +41,22 @@ function fixLinks(text) {
   return t;
 }
 
+const APK_JS = new Set(readdirSync(APK).filter((f) => f.endsWith('.js')));
 for (const f of readdirSync(OUT)) {
   const p = join(OUT, f);
   if (f.endsWith('.html')) {
     let html = fixLinks(readFileSync(p, 'utf8'));
     html = html.replace(/\s*<link rel="manifest"[^>]*>/, '');
     html = html.replace('</head>', '<link rel="stylesheet" href="apk.css">\n</head>');
-    // „serwer w telefonie” zaraz po auth.js (podmienia KalAuth.api)
-    html = html.replace(/(<script src="auth\.js"><\/script>)/, '$1\n<script src="local-api.js"></script>');
+    // „serwer w telefonie” zaraz po auth.js (podmienia KalAuth.api); strony bez auth.js – na końcu.
+    // Mini serwer WWW podmienia ten znacznik na remote.js, gdy stronę otwiera komputer.
+    const local = '<script src="local-api.js"></script>\n<script src="remote-admin.js"></script>';
+    if (/<script src="auth\.js"><\/script>/.test(html)) html = html.replace(/(<script src="auth\.js"><\/script>)/, '$1\n' + local);
+    else html = html.replace('</body>', local + '\n</body>');
     // „Wspieraj” = okno z kodem QR + dymek na kiosku raz na 1–2 miesiące
     html = html.replace('</body>', '<script src="support.js"></script>\n</body>');
     writeFileSync(p, html);
-  } else if (f.endsWith('.js') && f !== 'local-api.js' && f !== 'support.js') {
+  } else if (f.endsWith('.js') && !APK_JS.has(f)) {
     let js = fixLinks(readFileSync(p, 'utf8'));
     js = js.replace(/'serviceWorker' in navigator/g, 'false /* APK: bez service workera */');
     writeFileSync(p, js);
@@ -61,6 +66,10 @@ for (const f of readdirSync(OUT)) {
 // kod QR do strony wsparcia – generowany przy budowaniu, w aplikacji pokazuje się bez internetu
 writeFileSync(join(OUT, 'wspieraj-qr.svg'),
   await QRCode.toString(SITE + '/wspieraj', { type: 'svg', margin: 2, errorCorrectionLevel: 'M' }));
+
+// generator QR dla przeglądarki (adres mini serwera zmienia się z IP telefonu – QR liczony w aplikacji)
+await build({ entryPoints: [join(ROOT, 'node_modules/qrcode/lib/browser.js')], bundle: true, minify: true,
+  format: 'iife', globalName: 'QRCodeLib', platform: 'browser', target: 'es2015', outfile: join(OUT, 'qrcode.js'), logLevel: 'warning' });
 
 if (!existsSync(join(OUT, 'index.html'))) throw new Error('Brak www/index.html');
 console.log('www/ gotowe:', readdirSync(OUT).join(', '));

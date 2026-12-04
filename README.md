@@ -24,6 +24,19 @@ Nie ma w aplikacji: logowania e-mailem, listy urządzeń, panelu admina, maili �
 a na kiosku raz na 30–60 dni (losowo, 9–21) pojawia się dymek z przyciskiem „Pokaż kod QR”. To jedyny link do serwera
 i nie jest potrzebny do działania.
 
+## Zarządzanie z komputera (mini serwer WWW)
+
+Na telefonie: **Ustawienia → 💻 Zarządzanie z komputera → Włącz mini serwer**. Telefon pokazuje adres
+(np. `http://192.168.1.50:8080`), 6-cyfrowy PIN i kod QR. Na komputerze w tej samej sieci Wi-Fi otwierasz adres,
+wpisujesz PIN i edytujesz te same ustawienia co na telefonie – zmiany trafiają od razu do kalendarza
+(kiosk przeładowuje się sam po kilku sekundach, chyba że gra radio albo dzwoni budzik).
+
+- `android/.../KalServerPlugin.java` – serwer HTTP: pliki z aplikacji (zamiast `local-api.js` podaje `remote.js`),
+  `/api/…` przekazuje do WebView na telefonie; PIN w nagłówku `X-Device-Token`, po 10 błędnych PIN-ach blokada na 10 min.
+- `apk/remote-admin.js` – na telefonie: odbiera zapytania z serwera i sekcja w ustawieniach (wł./wył., adres, PIN, QR).
+- `apk/remote.js` – na komputerze: okno PIN-u zamiast logowania e-mailem.
+- Domyślnie wyłączony; stan zapamiętany (wstaje razem z aplikacją). Połączenie po http – tylko w domowej sieci.
+
 ## Pobranie APK
 
 - **Actions** → ostatnia kompilacja → *Artifacts* → `Kalendarz-1.0.N` (zip z APK).
