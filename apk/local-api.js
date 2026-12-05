@@ -130,7 +130,7 @@
       notifications_url: '', notif_poll_seconds: 60, notif_sound: true, display: clone(DISPLAY_DEFAULTS),
       garbage: [], garbage_source: '', garbage_updated: 0, garbage_hidden: [],
       notif_hidden: [], notif_history: [], apps: appsDefaults(), v: 1, created: now(),
-      notes: [], memos: [], next_id: 1, area: null };
+      notes: [], memos: [], next_id: 1, area: null, tuya: null };
   }
 
   var DB = null;
@@ -297,6 +297,7 @@
     var out = clone(apps), i;
     out.home = []; out.ics = [];
     for (i = 0; i < apps.home.length; i++) out.home.push({ label: apps.home[i].label, icon: apps.home[i].icon, confirm: apps.home[i].confirm });
+    tuyaPicked().forEach(function (sc) { out.home.push({ label: sc.name, icon: '✨', confirm: false, tuya: true }); });
     for (i = 0; i < apps.ics.length; i++) out.ics.push({ name: apps.ics[i].name });
     return out;
   }
@@ -928,7 +929,12 @@
   // ───────────────────────── Smart Home ─────────────────────────
 
   function apiHome(idx) {
-    var b = userApps().home[idx];
+    var home = userApps().home, b = home[idx];
+    if (!b && idx >= home.length) {
+      var sc = tuyaPicked()[idx - home.length];
+      if (!sc) return Promise.resolve([404, { error: 'not found', message: 'Brak przycisku.' }]);
+      return tuyaRun(sc.id);
+    }
     if (!b) return Promise.resolve([404, { error: 'not found', message: 'Brak przycisku.' }]);
     return get(b.url, { method: b.method, timeout: 10, body: b.method === 'POST' ? '' : undefined }).then(function (r) {
       if (r.status >= 400) return [502, { error: 'fetch', message: 'Nie zadziałało (' + r.status + ').' }];
@@ -1022,6 +1028,129 @@
     });
   }
 
+  // ───────────────────────── sceny Tuya / Smart Life ─────────────────────────
+  // To samo API co tuya-imou-v3 (px1.tuyaus.com/homeassistant): logowanie e-mailem i hasłem z aplikacji Smart Life /
+  // Tuya Smart, lista scen („Discovery”) i uruchomienie sceny („turnOnOff”). Telefon łączy się z chmurą Tuya sam –
+  // bez serwera kalendarza. Hasło nie jest zapisywane: zostają klucze od Tuya (ważne 10 dni, odnawiane same).
+  // Limity Tuya: logowanie raz na 3 minuty, lista scen – rzadko („FrequentlyInvoke”).
+
+  var TUYA = 'https://px1.tuyaus.com/homeassistant/';
+  function tuya() { return db().tuya; }
+  function tuyaPicked() {
+    var t = tuya();
+    if (!t || !t.token) return [];
+    var byId = {};
+    (t.scenes || []).forEach(function (sc) { byId[sc.id] = sc; });
+    return (t.picked || []).filter(function (id) { return byId[id]; }).map(function (id) { return byId[id]; });
+  }
+  function tuyaState() {
+    var t = tuya();
+    if (!t || !t.token) return { connected: false, biz: (t && t.biz) || 'smart_life', user: (t && t.user) || '' };
+    var picked = {};
+    (t.picked || []).forEach(function (id) { picked[id] = 1; });
+    return { connected: true, user: t.user, biz: t.biz, exp: t.exp, at: t.at, picked: t.picked || [],
+      scenes: (t.scenes || []).map(function (sc) { return { id: sc.id, name: sc.name, picked: !!picked[sc.id] }; }) };
+  }
+  function tuyaMsg(text) {
+    text = String(text || '');
+    if (/180 seconds|once in/i.test(text)) return 'Tuya pozwala logować się raz na 3 minuty – spróbuj za chwilę.';
+    if (/NoSuchTarget/i.test(text)) return 'Tej sceny nie ma już w Tuya – odśwież listę scen w ustawieniach.';
+    if (/FrequentlyInvoke/i.test(text)) return 'Tuya pozwala odświeżać listę scen tylko co kilka minut – spróbuj za chwilę.';
+    if (/login|password|account|user/i.test(text)) return 'Tuya nie przyjęła logowania – sprawdź e-mail, hasło i rodzaj aplikacji (Smart Life / Tuya Smart).';
+    return 'Tuya: ' + text.slice(0, 120);
+  }
+  function form(obj) {
+    return Object.keys(obj).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(obj[k]); }).join('&');
+  }
+  function tuyaSkill(name, namespace, payload) {
+    return get(TUYA + 'skill', { method: 'POST', timeout: 15, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ header: { name: name, namespace: namespace, payloadVersion: 1 }, payload: payload }) })
+      .then(function (r) { return JSON.parse(r.text); });
+  }
+  function tuyaSaveTokens(a) {
+    var t = tuya();
+    t.token = a.access_token; t.refresh = a.refresh_token || t.refresh;
+    t.exp = now() + (toInt(a.expires_in, 864000) || 864000);
+    save();
+  }
+  // ważny klucz (odnawia go dzień przed końcem, a na żądanie – od razu)
+  function tuyaToken(force) {
+    var t = tuya();
+    if (!t || !t.token) return Promise.reject(new Error('Połącz konto Tuya w ustawieniach (Smart Home).'));
+    if (!force && t.exp - now() > 86400) return Promise.resolve(t.token);
+    return getJson(TUYA + 'access.do?grant_type=refresh_token&refresh_token=' + encodeURIComponent(t.refresh || ''), { timeout: 15 })
+      .then(function (a) {
+        if (!a || !a.access_token) throw new Error(a && a.errorMsg || 'refresh');
+        tuyaSaveTokens(a);
+        return t.token;
+      }, function (e) { throw e; })
+      ['catch'](function () {
+        if (t.exp > now() + 60 && !force) return t.token;  // stary klucz jeszcze ważny
+        t.token = ''; save();
+        throw new Error('Logowanie do Tuya wygasło – połącz konto ponownie w ustawieniach.');
+      });
+  }
+  function tuyaDiscover() {
+    return tuyaToken(false).then(function (token) {
+      return tuyaSkill('Discovery', 'discovery', { accessToken: token });
+    }).then(function (d) {
+      var code = d && d.header && d.header.code;
+      if (code && code !== 'SUCCESS') throw new Error(tuyaMsg(code + ' ' + (d.header.msg || '')));
+      var list = (d && d.payload && d.payload.devices) || [], scenes = [];
+      list.forEach(function (x) {
+        if (x && x.dev_type === 'scene' && x.id) scenes.push({ id: s(x.id, 64), name: cleanNote(x.name, 40) || 'Scena' });
+      });
+      scenes.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+      var t = tuya();
+      t.scenes = scenes; t.at = now();
+      bump();
+      return [200, tuyaState()];
+    });
+  }
+  function tuyaRun(id, retried) {
+    return tuyaToken(false).then(function (token) {
+      return tuyaSkill('turnOnOff', 'control', { accessToken: token, devId: id, value: '1' });
+    }).then(function (d) {
+      var code = d && d.header && d.header.code;
+      if (code === 'SUCCESS') return [200, { ok: true }];
+      if (!retried && /token/i.test(String(code))) return tuyaToken(true).then(function () { return tuyaRun(id, true); });
+      return [502, { error: 'tuya', message: tuyaMsg((code || '') + ' ' + ((d && d.header && d.header.msg) || '')) }];
+    })['catch'](function (e) { return [502, { error: 'tuya', message: (e && e.message) || 'Tuya nie odpowiada.' }]; });
+  }
+  function apiTuya(method, p, body) {
+    if (method === 'GET') return [200, tuyaState()];
+    if (p === '/api/tuya/login') {
+      var user = s(body.email, 100), pass = String(body.password || '').slice(0, 100);
+      var biz = body.biz === 'tuya' ? 'tuya' : 'smart_life';
+      if (!user || !pass) return [400, { message: 'Podaj e-mail i hasło z aplikacji.' }];
+      return get(TUYA + 'auth.do', { method: 'POST', timeout: 15, headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form({ userName: user, password: pass, countryCode: s(body.country, 4) || '1', bizType: biz, from: 'tuya' }) })
+        .then(function (r) {
+          var a = {};
+          try { a = JSON.parse(r.text); } catch (e) {}
+          if (!a.access_token) return [400, { message: tuyaMsg(a.errorMsg || ('HTTP ' + r.status)) }];
+          var old = tuya() || {};
+          db().tuya = { user: user, biz: biz, token: '', refresh: '', exp: 0, scenes: old.user === user ? old.scenes || [] : [],
+            picked: old.user === user ? old.picked || [] : [], at: 0 };
+          tuyaSaveTokens(a);
+          return tuyaDiscover()['catch'](function (e) { return [200, Object.assign(tuyaState(), { message: e.message })]; });
+        }, function () { return [502, { message: 'Brak połączenia z Tuya.' }]; });
+    }
+    if (p === '/api/tuya/scenes') return tuyaDiscover()['catch'](function (e) { return [400, { message: e.message }]; });
+    if (p === '/api/tuya/pick') {
+      var t = tuya();
+      if (!t) return [400, { message: 'Najpierw połącz konto Tuya.' }];
+      var known = {};
+      (t.scenes || []).forEach(function (sc) { known[sc.id] = 1; });
+      t.picked = (Array.isArray(body.ids) ? body.ids : []).map(String).filter(function (id, i, a) { return known[id] && a.indexOf(id) === i; }).slice(0, 30);
+      bump();
+      return [200, tuyaState()];
+    }
+    if (p === '/api/tuya/run') return tuyaRun(s(body.id, 64));
+    if (p === '/api/tuya/logout') { var keep = tuya() || {}; db().tuya = { user: keep.user || '', biz: keep.biz || 'smart_life', token: '' }; bump(); return [200, tuyaState()]; }
+    return [404, { message: 'Nieznane polecenie Tuya.' }];
+  }
+
   // ───────────────────────── router ─────────────────────────
 
   function query(path) {
@@ -1034,6 +1163,7 @@
     var p = path.split('?')[0], q = query(path), m;
     body = body || {};
     if (p.indexOf('/api/frame') === 0 && window.KalFrameApi) return KalFrameApi(method, p, body);  // ramka.js
+    if (p.indexOf('/api/tuya') === 0) return apiTuya(method, p, body);  // sceny Tuya (ustawienia: tuya.js)
     if (method === 'GET') {
       if (p === '/api/data') return [200, userData(false)];
       if (p === '/api/me') return [200, me()];

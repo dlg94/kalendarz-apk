@@ -32,7 +32,7 @@
         nat('respond', { id: id, status: st, body: JSON.stringify(d || {}) })['catch'](function () {});
         if (method !== 'GET' && st === 200 && path.indexOf('/api/notifications/test') < 0 &&
             path.indexOf('/api/radio/') < 0 && path.indexOf('/api/home/') < 0 &&
-            path.indexOf('/api/frame') < 0) reloadKiosk();  // ramka sama odświeża zdjęcia i ustawienia
+            path.indexOf('/api/frame') < 0 && path.indexOf('/api/tuya/run') < 0) reloadKiosk();  // ramka sama odświeża zdjęcia i ustawienia
       });
     }
   };

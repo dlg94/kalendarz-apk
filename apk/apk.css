@@ -79,3 +79,12 @@ html.frame-on #buttons { display: none !important; }
 #upd-box .upd-row { margin: 8px 0 4px; }
 #upd-box .upd-row .kal-btn { text-decoration: none; display: inline-block; }
 #upd-line { color: #7fb0ff; margin-left: 2vmin; }
+
+/* Sceny Tuya (tuya.js) */
+#tuya-box { border-top: 1px solid #222; margin-top: 14px; }
+#tuya-box h3.sub { margin: 12px 0 6px; font-size: 14px; color: #bbb; font-weight: 500; }
+.ty-list { list-style: none; margin: 6px 0 10px; max-height: 420px; overflow: auto; }
+.ty-list li { display: flex; align-items: center; border-bottom: 1px solid #1c1c1c; }
+.ty-list li label.check { flex: 1; margin: 4px 0; }
+.ty-list .ty-run { margin: 2px 0; padding: 5px 12px; }
+#ty-filter { margin-bottom: 6px; }

@@ -133,7 +133,7 @@ for (const f of readdirSync(OUT)) {
     html = html.replace('</head>', '<link rel="stylesheet" href="apk.css">\n</head>');
     // „serwer w telefonie” zaraz po auth.js (podmienia KalAuth.api); strony bez auth.js – na końcu.
     // Mini serwer WWW podmienia ten znacznik na remote.js, gdy stronę otwiera komputer.
-    const local = '<script src="local-api.js"></script>\n<script src="remote-admin.js"></script>\n<script src="rtsp.js"></script>\n<script src="ramka.js"></script>';
+    const local = '<script src="local-api.js"></script>\n<script src="remote-admin.js"></script>\n<script src="rtsp.js"></script>\n<script src="ramka.js"></script>\n<script src="tuya.js"></script>';
     if (/<script src="auth\.js"><\/script>/.test(html)) html = html.replace(/(<script src="auth\.js"><\/script>)/, '$1\n' + local);
     else html = html.replace('</body>', local + '\n</body>');
     // „Wspieraj” = okno z kodem QR + dymek na kiosku raz na 1–2 miesiące
