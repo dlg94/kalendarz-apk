@@ -120,7 +120,7 @@
     var list = data.garbage || [], todayStr = ymd(today), items = [];
     for (var i = 0; i < list.length; i++) if (list[i].date >= todayStr) items.push(list[i]);
     items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-    items = items.slice(0, 4);
+    items = items.slice(0, 12);  // tyle, ile się zmieści (fitGarbage chowa dalsze)
     $('card-garbage').className = list.length ? 'card' : 'card hidden';
     var last = list.length ? list[list.length - 1].date : '';
     var ending = list.length && last < ymd(addDays(today, 7));
@@ -138,9 +138,11 @@
       var soon = it.date === todayStr || it.date === tomorrowStr;
       html += '<li' + (soon ? ' class="soon"' : '') + '><span class="when">' + when +
         '</span><span class="dot" style="background:' + garbageColor(it.type) + '"></span>' +
-        escapeHtml(it.label || it.type) + '</li>';
+        '<span class="gl">' + escapeHtml(it.label || it.type) + '</span></li>';
     }
     $('garbage').innerHTML = html;
+    $('garbage').setAttribute('data-full', html);
+    fitGarbage();
   }
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -189,6 +191,7 @@
     renderGarbage(today);
     renderGarbageAlert(now);
     renderConfirmNotice(now);
+    fitNames();  // paski nad kartami (śmieci dziś, potwierdzenie) przesuwają karty – dopasuj na końcu
   }
 
   // ---------------- zegar ----------------
@@ -220,6 +223,7 @@
     renderGarbageAlert(now);
     renderConfirmNotice(now);
     renderNotif(now);
+    renderWarn(now);
     renderSoundHint();
     weatherTick();
     if (Date.now() - lastFetch > (data.refresh_minutes || 60) * 60000) fetchData();
@@ -257,6 +261,8 @@
         setLoggedIn(!!d.logged_in);
         var nk = (d.notifications_enabled ? 1 : 0) + ':' + d.notif_poll_seconds;
         if (nk !== notifKey) { notifKey = nk; pollNotif(); } // ustawienia powiadomień się zmieniły
+        var wk = (warnOn() ? 1 : 0) + ':' + (disp('warn_meteo') ? 1 : 0) + (disp('warn_hydro') ? 1 : 0);
+        if (wk !== warnCfg) { warnCfg = wk; pollWarn(); }  // ostrzeżenia włączone/wyłączone – od razu
         weatherTick();
         if (window.KalApps) KalApps.update();
       } else if (st === 401 || st === 403) {
@@ -281,7 +287,7 @@
   var DISPLAY_DEFAULTS = { clock_size: 100, date_size: 100, show_seconds: true, show_holiday: true, show_names: true,
     show_sun: true, show_garbage: true, show_notif: true, shift: 4, night_dim: false, night_from: 22, night_to: 6,
     night_level: 50, night_clock_only: false, sound: 'dingdong', sound_repeat: 2,
-    clock_weight: 200, show_weather: true, show_forecast: true, show_hourly: false, hourly_count: 0, hourly_step: 1, names_size: 100, quiet: false, quiet_from: 22, quiet_to: 7 };
+    clock_weight: 200, show_weather: true, show_forecast: true, show_hourly: false, hourly_count: 0, hourly_step: 1, names_size: 100, cards_size: 100, notif_minutes: 60, warn_meteo: false, warn_hydro: false, warn_sound: true, quiet: false, quiet_from: 22, quiet_to: 7 };
   function disp(key) {
     var d = data.display || {};
     return d[key] !== undefined ? d[key] : DISPLAY_DEFAULTS[key];
@@ -323,9 +329,68 @@
   }
   // Imieniny: rozmiar z ustawień, a gdy imię nie mieści się w karcie (np. po przejściu na pełny ekran) –
   // zmniejszamy, aż się zmieści (najwyżej do 45% rozmiaru).
+  // Karty, które nie mieszczą się w pierwszym rzędzie, spadały do drugiego – często już poza ekranem
+  // (duży zegar + słońce + pogoda + godziny + odpady). Wtedy układamy wszystkie w jednym, węższym rzędzie.
+  var rowsBusy = false;
+  function fitRows() {
+    var box = $('cards');
+    if (!box) return false;
+    var was = /(^| )one-row( |$)/.test(box.className);
+    box.className = box.className.replace(/(^| )one-row/g, '');
+    var cards = [], all = box.children, i;
+    for (i = 0; i < all.length; i++) if (all[i].offsetWidth > 0 && / ?card( |$)/.test(all[i].className)) cards.push(all[i]);
+    var lim = Math.min(box.getBoundingClientRect().bottom, window.innerHeight || 9999), need = false;
+    var portrait = (window.innerHeight || 0) > (window.innerWidth || 0);
+    if (cards.length > 1 && (!portrait || cards.length <= 3)) {  // w pionie 4 karty w rzędzie byłyby za wąskie
+      var top0 = cards[0].getBoundingClientRect().top;
+      for (i = 1; i < cards.length; i++) {
+        var t = cards[i].getBoundingClientRect().top;
+        if (t > top0 + 5 && t > lim - 60) need = true;  // spadła do rzędu, którego (prawie) nie widać
+      }
+    }
+    if (need) box.className += ' one-row';
+    return need !== was;
+  }
   function fitNames() {
+    if (fitRows() && !rowsBusy) {  // układ się zmienił – listy (prognoza, godziny) trzeba ułożyć od nowa
+      rowsBusy = true;
+      try { renderWeather(); } finally { rowsBusy = false; }
+      return;
+    }
+    fitGarbage();  // najpierw śmieci – wysoka karta rozciąga cały rząd
+    if (window.KalApps && KalApps.fitEvents) KalApps.fitEvents();  // karta „Kalendarz” (zamiast śmieci)
     fitCard('card-names', disp('names_size') / 100);
     fitCard('card-sun', 1);  // godziny wschodu/zachodu też nie mogą wystawać z wąskiej karty
+  }
+  // Odbiór śmieci: najpierw zmniejsz napisy (do 65%), a gdy dalej się nie mieści – schowaj dalsze terminy
+  function fitGarbage() {
+    var card = $('card-garbage'), list = $('garbage'), box = $('cards');
+    if (!card || card.offsetWidth === 0) return;
+    if (list.getAttribute('data-full')) list.innerHTML = list.getAttribute('data-full');  // przywróć wszystkie terminy
+    var els = card.querySelectorAll('li, .small'), base = [], i, f = 1;
+    for (i = 0; i < els.length; i++) els[i].style.fontSize = '';
+    for (i = 0; i < els.length; i++) base.push(parseFloat(getComputedStyle(els[i]).fontSize));
+    function set() { for (var j = 0; j < els.length; j++) els[j].style.fontSize = (base[j] * f) + 'px'; }
+    function lim() { return Math.min(box.getBoundingClientRect().bottom, window.innerHeight || 9999) + 1; }
+    // dół własnej treści – karta bywa rozciągnięta przez wyższą sąsiednią (np. „Najbliższe godziny” do krawędzi ekranu)
+    function bottom() {
+      var last = card.lastElementChild;
+      while (last && last.offsetHeight === 0) last = last.previousElementSibling;  // ukryty dopisek „harmonogram się kończy”
+      return last ? last.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(card).paddingBottom) || 0) : 0;
+    }
+    function over() {
+      for (var j = 0; j < els.length; j++) if (els[j].scrollWidth > els[j].clientWidth + 1) return true;
+      return card.scrollHeight > card.clientHeight + 1 || bottom() > lim();
+    }
+    if (card.getBoundingClientRect().top > lim() - 40) return;  // karta całkiem poza ekranem – nie ma czego dopasować
+    var items = list.getElementsByTagName('li');
+    function vOver() { return card.scrollHeight > card.clientHeight + 1 || bottom() > lim(); }
+    // 1. dalsze terminy (ponad 4) – chowamy, zamiast zmniejszać napisy
+    var keep = /one-row/.test(box.className) ? 2 : 4;  // w jednym rzędzie karta jest wąska – lepiej mniej terminów niż drobne napisy
+    while (items.length > keep && vOver()) list.removeChild(items[items.length - 1]);
+    // 2. nie mieszczą się nawet 4 – zmniejsz napisy (do 65%), 3. a potem chowaj dalej (najbliższy zostaje zawsze)
+    for (i = 0; i < 12 && f > 0.65 && over(); i++) { f *= 0.93; set(); }
+    while (items.length > 1 && vOver()) list.removeChild(items[items.length - 1]);
   }
   function fitCard(id, k) {
     var card = $(id), box = $('cards');
@@ -341,9 +406,10 @@
     }
     function over() {
       for (var j = 0; j < els.length; j++) if (els[j].scrollWidth > els[j].clientWidth + 1) return true;
-      var lim = Math.min(box.getBoundingClientRect().bottom, window.innerHeight || 9999);
-      return card.scrollWidth > card.clientWidth + 1 || card.scrollHeight > card.clientHeight + 1 ||
-        card.getBoundingClientRect().bottom > lim + 1;
+      // dół własnej treści (karta bywa rozciągnięta przez sąsiednie karty w rzędzie)
+      var lim = Math.min(box.getBoundingClientRect().bottom, window.innerHeight || 9999), last = card.lastElementChild;
+      var bottom = last ? last.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(card).paddingBottom) || 0) : 0;
+      return card.scrollWidth > card.clientWidth + 1 || card.scrollHeight > card.clientHeight + 1 || bottom > lim + 1;
     }
     if (k !== 1) set();
     for (i = 0; i < 20 && f > k * 0.45 && over(); i++) { f *= 0.92; set(); }
@@ -358,6 +424,13 @@
     $('weekday').style.fontSize = ((portrait ? 9 : 7) * ds) + 'vmin';      // w pionie szerokość = vmin,
     $('date').style.fontSize = ((portrait ? 8 : 6) * ds) + 'vmin';         // więc tekst może być większy
     $('dayinfo').style.fontSize = ((portrait ? 4 : 3.2) * ds) + 'vmin';
+    // wielkość tekstu w kartach (CSS: font-size × --ks); zmiana – listy (prognoza, godziny) ułóż od nowa
+    var ks = String((disp('cards_size') || 100) / 100), cardsEl = $('cards');
+    if (cardsEl && cardsEl.style.setProperty && cardsEl.getAttribute('data-ks') !== ks) {
+      cardsEl.style.setProperty('--ks', ks);
+      cardsEl.setAttribute('data-ks', ks);
+      setTimeout(function () { renderWeather(); }, 0);
+    }
     var dim = $('dim');
     dim.style.opacity = disp('night_dim') && isNight(now) && !peeking() ? disp('night_level') / 100 : 0;
     applyBody();
@@ -552,6 +625,67 @@
     });
   }
 
+  // ---------------- ostrzeżenia IMGW ----------------
+  // Serwer wybiera ostrzeżenia dla powiatu (meteo) i województwa (hydro); telefon pyta co 10 minut.
+  // Linijka pod datą, kolor wg stopnia; gdy tekst się nie mieści – przewija się.
+  var warn = { items: [] }, warnCfg = '', warnTimer = null, warnSeen = null, warnKey = '', warnShown = false;
+  function warnOn() { return loggedIn && (disp('warn_meteo') || disp('warn_hydro')); }
+  function pollWarn() {
+    clearTimeout(warnTimer);
+    if (!warnOn()) {  // wyłączone – bez zapytań; włączenie przyjdzie z /api/data (fetchData woła pollWarn)
+      warn = { items: [] }; warnSeen = null;
+      renderWarn(new Date());
+      return;
+    }
+    KalAuth.api('GET', '/api/warnings?_=' + Date.now(), null, function (st, d) {
+      if (st === 200) { warn = d; warnNew(d.items || []); }
+      renderWarn(new Date());
+      warnTimer = setTimeout(pollWarn, (st === 200 ? 10 : 2) * 60000);
+    });
+  }
+  function warnNew(items) {  // dźwięk tylko dla nowych (pierwsze pobranie po starcie – bez dźwięku)
+    var fresh = false, next = {};
+    for (var i = 0; i < items.length; i++) { next[items[i].id] = 1; if (warnSeen && !warnSeen[items[i].id]) fresh = true; }
+    warnSeen = next;
+    if (fresh && disp('warn_sound') && !isQuiet(new Date())) KalSound.play(disp('sound'), disp('sound_repeat'));
+  }
+  function warnWhen(ts, now) {
+    var d = new Date(ts * 1000), t = pad(d.getHours()) + ':' + pad(d.getMinutes()), k = ymd(d);
+    if (k === ymd(now)) return t;
+    if (k === ymd(addDays(now, 1))) return 'jutro ' + t;
+    return DAYS[d.getDay()].slice(0, 3) + '. ' + d.getDate() + '.' + pad(d.getMonth() + 1) + ' ' + t;
+  }
+  function renderWarn(now) {
+    var el = $('warn-line'), nowS = now.getTime() / 1000, list = [], i, top = 0;
+    var items = warnOn() ? warn.items || [] : [];
+    for (i = 0; i < items.length; i++) {
+      var w = items[i];
+      if (w.to && w.to < nowS) continue;
+      if (w.kind === 'meteo' ? !disp('warn_meteo') : !disp('warn_hydro')) continue;
+      if (w.level > top) top = w.level;
+      var when = (w.from && w.from > nowS ? ' od ' + warnWhen(w.from, now) : '') + (w.to ? ' do ' + warnWhen(w.to, now) : '');
+      list.push('<b>⚠ ' + escapeHtml(w.title) + (w.level > 0 ? ' (st. ' + w.level + ')' : '') + '</b>' +
+        '<span class="t">' + escapeHtml(when) + '</span>' + (w.text ? ' – ' + escapeHtml(w.text) : ''));
+    }
+    var html = list.join('<span class="sep">•</span>'), cls = 'lv' + Math.min(3, Math.max(1, top));
+    var key = html + cls;
+    if (key === warnKey) return;
+    warnKey = key;
+    if (!html) el.className = 'hidden';
+    else {
+      el.className = cls;
+      el.innerHTML = '<span class="mq"><span class="mq-t">' + html + '</span></span>';
+      var mq = el.firstChild, w1 = mq.firstChild.offsetWidth;
+      if (w1 > el.clientWidth + 2) {  // nie mieści się – przewijaj (dwie kopie = płynna pętla)
+        mq.innerHTML = '<span class="mq-t">' + html + '</span><span class="mq-t">' + html + '</span>';
+        var dur = Math.max(8, (mq.firstChild.offsetWidth) / 60);  // ok. 60 px na sekundę
+        mq.style.webkitAnimationDuration = mq.style.animationDuration = dur + 's';
+        mq.className = 'mq run';
+      }
+    }
+    if (!!html !== warnShown) { warnShown = !!html; renderWeather(); }  // linijka przesuwa karty
+  }
+
   // zmiana ustawień na serwerze (numer wersji) -> od razu pobierz /api/data
   function checkVer(v) {
     if (typeof v === 'number' && v !== (data.v || 0)) fetchData();
@@ -597,8 +731,8 @@
     var el = $('notif-line'), items = notif.items || [], nowS = now.getTime() / 1000;
     if (!loggedIn || !data.notifications_enabled) { el.className = 'hidden'; return; }
     if (notif.error) { el.className = 'err'; el.innerHTML = 'Powiadomienia: ' + escapeHtml(notif.error); return; }
-    var recent = [];
-    for (var i = 0; i < items.length; i++) if (!items[i].ts || nowS - items[i].ts < 86400) recent.push(items[i]);
+    var recent = [], keep = (disp('notif_minutes') || 60) * 60;  // jak długo zdarzenie jest na ekranie (ustawienia)
+    for (var i = 0; i < items.length; i++) if (!items[i].ts || nowS - items[i].ts < keep) recent.push(items[i]);
     if (!recent.length) { el.className = 'hidden'; return; }
     var top = recent[0], hour = 0;
     for (i = 0; i < recent.length; i++) if (recent[i].ts && nowS - recent[i].ts < 3600) hour++;
@@ -710,6 +844,7 @@
     },
     wmo: wmo,
     deg: deg,
+    fit: function () { renderWeather(); },  // ponowne dopasowanie kart (prognoza, godziny, imieniny, śmieci)
     save: function () { store('kal_data', JSON.stringify(data)); },
     wake: function () {  // budzik/minutnik: normalny, jasny ekran na 10 minut
       peekUntil = Date.now() + 10 * 60000;

@@ -138,3 +138,57 @@ details.g-paste textarea { width: 100%; box-sizing: border-box; margin: 8px 0; f
 .cam-prev { margin-top: 8px; background: #050505; border-radius: 8px; overflow: hidden; }
 .cam-prev img, .cam-prev video, .cam-prev iframe { display: block; width: 100%; max-height: 320px; border: 0; object-fit: contain; }
 .cam-prev iframe { height: 300px; }
+
+/* Ramka na zdjęcia – sekcja ustawień (ramka.js) */
+#frame-box .fr-add { margin-bottom: 6px; }
+#frame-box .fr-add .kal-btn { vertical-align: middle; }
+#fr-drop { border: 2px dashed #444; border-radius: 10px; padding: 18px; text-align: center; color: #888; margin: 6px 0 10px; }
+#fr-drop.over { border-color: #7fb0ff; color: #7fb0ff; background: #0d1a2b; }
+#fr-thumbs { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.fr-th { position: relative; width: 78px; height: 78px; border-radius: 6px; overflow: hidden; background: #050505;
+  display: flex; align-items: center; justify-content: center; }
+.fr-th img { width: 100%; height: 100%; object-fit: cover; }
+.fr-th button { position: absolute; right: 2px; top: 2px; width: 24px; height: 24px; border: 0; border-radius: 12px;
+  background: rgba(0,0,0,.7); color: #fff; font-size: 13px; padding: 0; cursor: pointer; }
+.fr-range { border-top: 1px solid #222; padding-top: 8px; margin-top: 4px; }
+.fr-range .row { align-items: flex-end; }
+.fr-range .fr-x { margin: 0 0 10px; padding: 9px 12px; }
+.fr-days { margin: -4px 0 8px; }
+.fr-day { border: 1px solid #444; background: #000; color: #888; border-radius: 16px; padding: 5px 10px; margin: 0 4px 4px 0;
+  font-size: 14px; cursor: pointer; }
+.fr-day.on { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+#frame-box h3.sub { margin: 14px 0 6px; font-size: 14px; color: #bbb; font-weight: 500; }
+#frame-box .fr-local { background: #13233a; border-left: 3px solid #4a78c0; padding: 8px 10px; border-radius: 6px; color: #cdd; }
+#frame-box .fr-free { color: #888; }
+#frame-box .filebtn { position: relative; overflow: hidden; display: inline-block; }
+#frame-box .filebtn input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+body.light #frame-box .fr-local { background: #e6eefb; color: #223; }
+/* lista „Godzina na zdjęciach” ma id fr-clock jak zegar na ramce (style.css) – w ustawieniach zwykłe pole */
+#frame-box select#fr-clock { position: static; color: inherit; text-shadow: none; line-height: normal; }
+#fr-send-box { border-top: 1px solid #222; margin-top: 10px; padding-top: 4px; }
+.fr-dev { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
+.fr-dev .check { -webkit-flex: 1 1 auto; flex: 1 1 auto; margin: 4px 0; }
+.fr-dev.off { opacity: .6; }
+.fr-dev .fr-ren { margin: 0; font-size: 14px; }
+.fr-sel-row { margin: 4px 0 8px; }
+.fr-th.sel { cursor: pointer; }
+.fr-th.sel.on { outline: 3px solid #2f6fd6; outline-offset: -3px; }
+.fr-th.sel.on::after { content: '✓'; position: absolute; left: 4px; bottom: 2px; color: #fff; background: #2f6fd6;
+  border-radius: 10px; width: 20px; height: 20px; font-size: 13px; line-height: 20px; text-align: center; }
+.fr-th.sel button { display: none; }
+.kal-danger { background: #7a2a1e; border-color: #b3412e; color: #fff; }
+.kal-btn[disabled] { opacity: .5; }
+.fr-remote { -webkit-flex-basis: 100%; flex-basis: 100%; margin: 4px 0 10px 28px; padding: 6px 10px; border-left: 2px solid #333; }
+.fr-rthumbs { display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.fr-dev .fr-man { margin: 0 0 0 6px; font-size: 14px; }
+
+/* podświetlenie po przejściu z innej sekcji (np. dźwięk z „Ostrzeżenia IMGW”) */
+.flash { outline: 2px solid #ffb35c; outline-offset: 4px; border-radius: 6px; transition: outline-color .4s; }
+/* kategorie notatek: [ikona] [nazwa] [Usuń] */
+.memo-tag { -webkit-box-align: end; -webkit-align-items: flex-end; align-items: flex-end; margin-bottom: 6px; }
+.settings .memo-tag label:first-child { -webkit-box-flex: 0; -webkit-flex: 0 0 70px; flex: 0 0 70px; }
+.memo-tag .kal-link { margin-bottom: 8px; white-space: nowrap; }
+.memo-which { margin: 0 0 10px 28px; }
+.memo-which > label.check { display: inline-block; margin-right: 16px; }
+#ap-memo-pick { margin: 4px 0 0 24px; }
+#ap-memo-pick input:disabled, .memo-which input:disabled { opacity: .5; }

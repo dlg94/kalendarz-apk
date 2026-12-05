@@ -96,7 +96,10 @@
         var t = d.transaction(stores, mode), out = { value: undefined };
         fn(t, out);
         t.oncomplete = function () { resolve(out.value); };
-        t.onerror = t.onabort = function () { reject(t.error || new Error('Zapis zdjęcia nie powiódł się (brak miejsca?).')); };
+        t.onerror = t.onabort = function () {
+          var e = t.error, quota = e && /quota/i.test(e.name + ' ' + e.message);
+          reject(new Error(quota ? 'Brak miejsca w pamięci telefonu – usuń część zdjęć.' : 'Zapis zdjęcia nie powiódł się (brak miejsca?).'));
+        };
       });
     });
   }
@@ -181,7 +184,7 @@
         }).then(function () {
           if (view) view.reload();
           return [200, { ok: true, id: id, count: list.length + 1 }];
-        });
+        }, function (e) { return [507, { message: e.message }]; });
       });
     }
     if (p === '/api/frame/photos/delete' && method === 'POST') {
@@ -493,7 +496,9 @@
       '<div id="fr-prog" class="hint"></div>' +
       '<div id="fr-thumbs"></div>' +
       '<button type="button" class="kal-btn kal-link hidden" id="fr-more"></button>' +
-      '<button type="button" class="kal-btn hidden" id="fr-clear">Usuń wszystkie zdjęcia</button>' +
+      '<div class="fr-sel-row"><button type="button" class="kal-btn hidden" id="fr-sel">☑ Zaznacz</button> ' +
+      '<button type="button" class="kal-btn hidden" id="fr-sel-del"></button> ' +
+      '<button type="button" class="kal-btn hidden" id="fr-clear">Usuń wszystkie zdjęcia</button></div>' +
       '<h3 class="sub">Kiedy pokazywać</h3>' +
       '<label class="check"><input type="checkbox" id="fr-schedule"> Włączaj ramkę sama w godzinach:</label>' +
       '<div id="fr-ranges"></div>' +
@@ -593,10 +598,12 @@
       box.innerHTML = '';
       list.forEach(function (it) {
         var d = document.createElement('div');
-        d.className = 'fr-th';
+        d.className = 'fr-th' + (selMode ? ' sel' : '') + (sel[it.id] ? ' on' : '');
         d.title = it.name;
         d.innerHTML = (it.thumb ? '<img src="' + it.thumb + '" alt="">' : '<span>🖼</span>') + '<button type="button" title="Usuń">✕</button>';
-        d.querySelector('button').onclick = function () {
+        if (selMode) d.onclick = function () { sel[it.id] = !sel[it.id]; renderThumbs(items.length, bytesOf()); };
+        d.querySelector('button').onclick = function (ev) {
+          ev.stopPropagation();
           api('POST', '/api/frame/photos/delete', { ids: [it.id] }).then(function (r) {
             if (r[0] === 200) loadPhotos(); else flash(r[1].message || 'Nie udało się usunąć.', true);
           });
@@ -607,8 +614,23 @@
       more.className = items.length > 24 && !showAll ? 'kal-btn kal-link' : 'kal-btn kal-link hidden';
       more.innerHTML = 'Pokaż wszystkie (' + items.length + ')';
       $('fr-clear').className = items.length ? 'kal-btn' : 'kal-btn hidden';
+      // zaznaczanie kilku zdjęć naraz (jak w wersji web)
+      var n = Object.keys(sel).filter(function (k) { return sel[k]; }).length;
+      $('fr-sel').className = items.length ? 'kal-btn' : 'kal-btn hidden';
+      $('fr-sel').innerHTML = selMode ? 'Anuluj zaznaczanie' : '☑ Zaznacz';
+      $('fr-sel-del').className = selMode ? 'kal-btn kal-danger' : 'kal-btn hidden';
+      $('fr-sel-del').innerHTML = 'Usuń zaznaczone (' + n + ')';
+      $('fr-sel-del').disabled = !n;
     }
-    $('fr-more').onclick = function () { showAll = true; renderThumbs(items.length, items.reduce(function (a, b) { return a + (b.size || 0); }, 0)); };
+    var selMode = false, sel = {};
+    function bytesOf() { return items.reduce(function (a, b) { return a + (b.size || 0); }, 0); }
+    $('fr-sel').onclick = function () { selMode = !selMode; sel = {}; if (selMode) showAll = true; renderThumbs(items.length, bytesOf()); };
+    $('fr-sel-del').onclick = function () {
+      var ids = Object.keys(sel).filter(function (k) { return sel[k]; });
+      if (!ids.length || !confirm('Usunąć zaznaczone zdjęcia (' + ids.length + ') z ramki?')) return;
+      api('POST', '/api/frame/photos/delete', { ids: ids }).then(function () { selMode = false; sel = {}; loadPhotos(); });
+    };
+    $('fr-more').onclick = function () { showAll = true; renderThumbs(items.length, bytesOf()); };
     $('fr-clear').onclick = function () {
       if (!confirm('Usunąć wszystkie zdjęcia z ramki?')) return;
       api('POST', '/api/frame/photos/delete', { all: true }).then(function () { loadPhotos(); });
@@ -626,6 +648,8 @@
       files = [].slice.call(files || []).filter(function (f) { return /^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|bmp|heic)$/i.test(f.name); });
       if (!files.length || busyUp) return;
       busyUp = true;
+      // poproś WebView, żeby nie usuwał zdjęć przy braku miejsca
+      try { if (PHONE && navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
       var ok = 0, bad = [], i = 0, prog = $('fr-prog');
       function step() {
         if (i >= files.length) {
@@ -642,7 +666,10 @@
           return api('POST', '/api/frame/photos', ph);
         }).then(function (r) {
           if (r[0] === 200) ok++;
-          else { bad.push(f.name); if (r[0] === 400 && /już/.test(r[1].message || '')) { i = files.length; flash(r[1].message, true); } }
+          else {
+            bad.push(f.name);
+            if ((r[0] === 400 && /już/.test(r[1].message || '')) || r[0] === 507) { i = files.length; flash(r[1].message, true); }
+          }
         }, function () { bad.push(f.name); }).then(function () {
           if (i % 10 === 0) loadPhotos();
           setTimeout(step, 30);

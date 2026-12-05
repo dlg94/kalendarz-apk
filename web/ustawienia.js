@@ -52,6 +52,7 @@
       pollSel.value = String(d.notif_poll_seconds || 60);
       $('notif-sound').checked = d.notif_sound !== false;
       fillDisplay(d.display || {});
+      warnArea();
       renderDevices(d.devices || []);
       $('admin-box').className = d.is_admin ? '' : 'hidden';
       renderGarbage(d);
@@ -60,11 +61,34 @@
     });
   }
 
+  // ---------- ostrzeżenia IMGW: jaki obszar i ile ostrzeżeń teraz ----------
+  function warnArea() {
+    var box = $('warn-area');
+    if (!box) return;
+    KalAuth.api('GET', '/api/warnings?_=' + Date.now(), null, function (st, d) {
+      box.innerHTML = '';
+      if (st !== 200 || !d.enabled) return;
+      var n = (d.items || []).length;
+      box.appendChild(document.createTextNode(d.area ? 'Obszar: ' + d.area + ' · ' +
+        (n ? 'teraz ' + n + (n === 1 ? ' ostrzeżenie' : n < 5 ? ' ostrzeżenia' : ' ostrzeżeń') : 'teraz brak ostrzeżeń') : d.message || ''));
+    });
+  }
+
+  // przycisk w „Ostrzeżenia IMGW” -> rozwiń Zaawansowane i pokaż wybór dźwięku i godziny ciszy
+  if ($('warn-snd')) $('warn-snd').onclick = function () {
+    var adv = $('adv-box'), t = $('snd-box');
+    if (adv) adv.open = true;
+    if (!t) return;
+    try { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { t.scrollIntoView(); }
+    t.className = 'row flash';
+    setTimeout(function () { t.className = 'row'; }, 2500);
+  };
+
   // ---------- wygląd ekranu ----------
   var D_NUM = ['clock_size', 'date_size', 'shift', 'night_from', 'night_to', 'night_level', 'sound_repeat', 'clock_weight',
-    'quiet_from', 'quiet_to', 'hourly_count', 'hourly_step', 'names_size'];
+    'quiet_from', 'quiet_to', 'hourly_count', 'hourly_step', 'names_size', 'cards_size', 'notif_minutes'];
   var D_BOOL = ['show_seconds', 'show_holiday', 'show_names', 'show_sun', 'show_garbage', 'show_notif', 'show_weather', 'show_forecast', 'show_hourly',
-    'night_dim', 'night_clock_only', 'quiet'];
+    'night_dim', 'night_clock_only', 'quiet', 'warn_meteo', 'warn_hydro', 'warn_sound'];
   (function buildSelects() {
     var pcts = [60, 70, 80, 90, 100, 110, 120, 130, 140, 150], sels = document.querySelectorAll('select.pct'), i, j;
     for (i = 0; i < sels.length; i++) for (j = 0; j < pcts.length; j++) {

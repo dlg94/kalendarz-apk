@@ -47,6 +47,7 @@ function fixLinks(text) {
 // przestanie pasować, budowanie wypisze ostrzeżenie (żeby nie wróciły opisy z wersji webowej).
 const REP = {
   'ustawienia.html': [
+    ['Widać je na wszystkich Twoich urządzeniach.', 'Są zapisane w tym telefonie (z komputera – przez „Zarządzanie z komputera”).'],
     // w aplikacji zmiany działają od razu – bez „pobierania ustawień co …” (pole zostaje ukryte dla ustawienia.js)
     ['<label>Telefon pobiera zmiany ustawień co', '<label class="hidden">Telefon pobiera zmiany ustawień co'],
     [`<p class="hint">Zmiany zapisane tutaj pojawią się na telefonie najpóźniej po tym czasie (albo od razu po odświeżeniu strony na telefonie).
@@ -92,6 +93,9 @@ const REP = {
 `],
   ],
   'pomoc.html': [
+    // ramka: w aplikacji zdjęcia z telefonu albo z komputera przez Wi-Fi (bez wysyłania przez serwer)
+    ["      <li><b>🖼 Ramka na zdjęcia</b> – w ustawieniach („Ramka na zdjęcia”) dodaj zdjęcia <b>na telefonie, na którym działa\n        kalendarz</b> – zostają tylko w nim (w przeglądarce), nie trafiają na serwer. Ustaw godziny, w których kalendarz ma się\n        zamieniać w ramkę (np. wieczorem albo w weekend). Dotknięcie zdjęcia pokazuje na chwilę kalendarz. Ramkę włączysz też\n        kafelkiem „Ramka”, a małą ramkę możesz mieć w pasie kart. Wyczyszczenie danych strony w przeglądarce usuwa zdjęcia.\n        Zdjęcia możesz też <b>wysłać z komputera na wybrane urządzenie</b> (np. kalendarz u rodziców) – są szyfrowane\n        i znikają z serwera po odebraniu, najpóźniej po 2 dniach.</li>",
+      "      <li><b>🖼 Ramka na zdjęcia</b> – w ustawieniach („Ramka na zdjęcia”) dodaj zdjęcia z telefonu albo z komputera\n        przez Wi-Fi (przez „Zarządzanie z komputera” – wystarczy je przeciągnąć). Ustaw godzinami, kiedy kalendarz ma się\n        zamieniać w ramkę (np. wieczorem albo w weekend). Dotknięcie zdjęcia pokazuje na chwilę kalendarz. Ramkę włączysz też\n        ręcznie kafelkiem „Ramka”, a małą ramkę możesz mieć w pasie kart na ekranie głównym.</li>"],
     [`<li><b>Budzik</b> działa, gdy strona kalendarza jest otwarta. Dźwięk wymaga jednego dotknięcia ekranu po
         uruchomieniu (tak działają przeglądarki) – najlepiej uruchamiać kalendarz z ikony.</li>`,
       '<li><b>Budzik</b> działa, gdy kalendarz jest otwarty na ekranie – dzwoni bez dotykania ekranu. Nie zastępuje budzika systemowego.</li>'],
@@ -124,6 +128,7 @@ for (const f of readdirSync(OUT)) {
   const p = join(OUT, f);
   if (f.endsWith('.html')) {
     let html = fixLinks(readFileSync(p, 'utf8'));
+    html = html.replace(/\s*<script src="ramka\.js"><\/script>/g, '');  // ramka z wersji web – w APK własna (apk/ramka.js, wstawiana niżej)
     html = html.replace(/\s*<link rel="manifest"[^>]*>/, '');
     html = html.replace('</head>', '<link rel="stylesheet" href="apk.css">\n</head>');
     // „serwer w telefonie” zaraz po auth.js (podmienia KalAuth.api); strony bez auth.js – na końcu.

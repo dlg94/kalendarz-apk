@@ -34,7 +34,10 @@ var KalApps = (function () {
     var a = (K.data() || {}).apps || {};
     return { tiles: a.tiles || {}, alarms: a.alarms || [], stations: a.stations || [],
       shift: a.shift || {}, home: a.home || [], ics: a.ics || [], events_main: a.events_main !== false, cameras: a.cameras || [], camera_main: a.camera_main === true, events_tomorrow: a.events_tomorrow === true,
-      events_days: a.events_days || 14, events_holidays: a.events_holidays !== false };
+      events_days: a.events_days || 14, events_holidays: a.events_holidays !== false,
+      events_shift: a.events_shift === true, events_garbage: a.events_garbage === true, events_card: a.events_card === true,
+      memo_tags: a.memo_tags || [], memo_main: a.memo_main === true,
+      memo_main_all: a.memo_main_all !== false, memo_main_tags: a.memo_main_tags || [] };
   }
 
   // ======================= nakładka i kafelki =======================
@@ -44,12 +47,36 @@ var KalApps = (function () {
     { id: 'timer', icon: '⏱', name: 'Minutnik' },
     { id: 'alarm', icon: '⏰', name: 'Budzik' },
     { id: 'radio', icon: '📻', name: 'Radio', need: function (a) { return a.tiles.radio === true; } },
-    { id: 'shift', icon: '🗓', name: 'Grafik' },
-    { id: 'events', icon: '📅', name: 'Wydarzenia', need: function (a) { return a.ics.length > 0 || a.events_holidays; } },
+    { id: 'shift', icon: '🗓', name: 'Grafik', need: function (a) { return !(a.events_shift && hasShift(a)); } },
+    { id: 'events', icon: '📅', name: 'Kalendarz', need: function (a) {
+      return a.ics.length > 0 || a.events_holidays || (a.events_shift && hasShift(a)) || (a.events_garbage && garbageList().length > 0) ||
+        true;  // własne wpisy (＋) można dodać zawsze
+    } },
+    { id: 'memo', icon: '🗒', name: 'Notatki' },
     { id: 'home', icon: '🏠', name: 'Dom', need: function (a) { return a.home.length > 0; } },
     { id: 'camera', icon: '📷', name: 'Kamera', need: function (a) { return a.cameras.length > 0; } },
     { id: 'weather', icon: '🌡', name: 'Pogoda', need: function () { return !!(K.weather && K.weather()); } }
   ];
+
+  function hasShift(a) { return shPeople(a).length > 0; }
+  // grafik: główna osoba (apps.shift) + grafiki innych osób (apps.shift.more), każdy z ikonką i imieniem/inicjałami
+  function shPeople(a) {
+    var sh = (a || apps()).shift || {}, out = [], more = sh.more || [];
+    if (sh.start && sh.cycle && sh.cycle.length) out.push(sh);
+    for (var i = 0; i < more.length; i++) if (more[i].start && more[i].cycle && more[i].cycle.length) out.push(more[i]);
+    return out;
+  }
+  function shMark(p) { return p.icon || p.name || ''; }  // krótko (linijka, kratki miesiąca)
+  function shName(p) { return ((p.icon || '') + ' ' + (p.name || '')).replace(/^ +| +$/g, ''); }
+  function shDay(d, people) {  // „👨 1zm, 👩 wolne” (jedna osoba bez imienia – samo „1zm”, jak dawniej)
+    var parts = [];
+    for (var i = 0; i < people.length; i++) {
+      var lab = shiftAt(people[i], d), m = people.length > 1 || shMark(people[i]) ? shMark(people[i]) : '';
+      if (lab) parts.push((m ? m + ' ' : '') + lab);
+    }
+    return parts.join(', ');
+  }
+  function garbageList() { return (K.data() || {}).garbage || []; }
 
   function mark() {  // w aplikacji chowamy „Ustawienia / Pełny ekran”, żeby nie zasłaniały przycisków
     var c = document.body.className.replace(/\s*apps-(tiles|app)/g, '');
@@ -115,7 +142,8 @@ var KalApps = (function () {
     if (id === 'timer' && timer.left) return '⏸ ' + fmtDur(timer.left);
     if (id === 'alarm') { var n = nextAlarm(); return n ? n.label : ''; }
     if (id === 'radio' && radio.idx !== null) return radio.name;
-    if (id === 'shift') { var s = shiftOf(new Date()); return s ? 'dziś: ' + s : ''; }
+    if (id === 'shift' || (id === 'events' && apps().events_shift)) { var s = shDay(new Date(), shPeople()); return s ? 'dziś: ' + s : ''; }
+    if (id === 'memo') { var mo = memoSorted(false).length; return mo ? 'do zrobienia: ' + mo : ''; }
     if (id === 'weather') { var w = K.weather(); return w && w.now && w.now.temp !== null ? 'teraz ' + K.deg(w.now.temp) : ''; }
     return '';
   }
@@ -125,7 +153,8 @@ var KalApps = (function () {
     else if (id === 'alarm') renderAlarms();
     else if (id === 'radio') renderRadio();
     else if (id === 'shift') renderShift(0);
-    else if (id === 'events') { evOffset = 0; evPick = null; renderEvents(); }
+    else if (id === 'events') { evOffset = 0; evPick = null; renderEvents(); notesTick(true); }
+    else if (id === 'memo') { renderMemos(); memosTick(true); }
     else if (id === 'home') renderHome();
     else if (id === 'camera') renderCamera(0);
     else if (id === 'weather') renderWx(0);
@@ -384,7 +413,13 @@ var KalApps = (function () {
     box.appendChild(el('div', 'rg-ico', kind === 'alarm' ? '⏰' : '⏱'));
     box.appendChild(el('div', 'rg-title', kind === 'alarm' ? (alarm.label || 'Budzik') + ' ' + alarm.time : 'Koniec odliczania'));
     var row = el('div', 'rg-row');
+    var useRadio = kind === 'alarm' && alarm.sound && alarm.sound.indexOf('radio:') === 0 && apps().tiles.radio !== false;
     row.appendChild(btn('rg-stop', 'Stop', function () { stopRing(); }));
+    // budzik z radiem: wyłącz budzik, ale zostaw radio (dalej gra jak zwykłe radio, z kafelka można je wyłączyć)
+    if (useRadio) row.appendChild(btn('rg-play', '📻 Graj dalej', function () {
+      radio.byAlarm = false;
+      stopRing();
+    }));
     if (kind === 'alarm') row.appendChild(btn('rg-snooze', '💤 Drzemka ' + (alarm.snooze || 5) + ' min', function () {
       snooze = { at: Date.now() + (alarm.snooze || 5) * 60000, alarm: alarm };
       store('kal_snooze', JSON.stringify(snooze));
@@ -392,7 +427,6 @@ var KalApps = (function () {
     }));
     box.appendChild(row);
     K.wake();
-    var useRadio = kind === 'alarm' && alarm.sound && alarm.sound.indexOf('radio:') === 0 && apps().tiles.radio !== false;
     if (useRadio) {
       radioPlay(+alarm.sound.slice(6), true);
       ring.timer = setInterval(function () {
@@ -516,30 +550,41 @@ var KalApps = (function () {
   }
 
   // ======================= grafik pracy =======================
-  function shiftOf(d) {
-    var sh = apps().shift;
-    if (!sh.start || !sh.cycle || !sh.cycle.length) return '';
+  function shiftOf(d) { return shiftAt(apps().shift, d); }
+  function shiftAt(sh, d) {
+    if (!sh || !sh.start || !sh.cycle || !sh.cycle.length) return '';
     var p = sh.start.split('-');
     var diff = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(+p[0], p[1] - 1, +p[2])) / 864e5);
     if (diff < 0) return '';
     var v = sh.cycle[diff % sh.cycle.length] || '';
     return v || 'wolne';
   }
-  function shiftColor(label) {
+  function shiftColor(label, sh) {
     if (!label || /^wolne$/i.test(label)) return '';
     var colors = ['#2f6fd6', '#2e9e4f', '#b3412e', '#8e44ad', '#c27c0e', '#16a085', '#7f8c8d', '#d35400'];
-    var seen = [], cyc = apps().shift.cycle || [];
+    var seen = [], cyc = (sh || apps().shift).cycle || [];
     for (var i = 0; i < cyc.length; i++) if (cyc[i] && !/^wolne$/i.test(cyc[i]) && seen.indexOf(cyc[i]) < 0) seen.push(cyc[i]);
     var k = seen.indexOf(label);
     return colors[(k < 0 ? 0 : k) % colors.length];
   }
   var MONTHS = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień',
     'Październik', 'Listopad', 'Grudzień'];
+  var shWho = -1;  // kafelek „Grafik”: -1 = wszyscy, inaczej numer osoby
   function renderShift(offset) {
-    var body = frame('🗓 Grafik pracy'), sh = apps().shift;
-    if (!sh.start || !sh.cycle || !sh.cycle.length) {
+    var body = frame('🗓 Grafik pracy'), all = shPeople();
+    if (!all.length) {
       body.appendChild(el('div', 'ap-note', 'Grafik nie jest ustawiony. Wpisz datę startu i cykl w ustawieniach.'));
       return;
+    }
+    if (shWho >= all.length) shWho = -1;
+    var people = shWho < 0 ? all : [all[shWho]], multi = people.length > 1;
+    if (all.length > 1) {  // wybór osoby
+      var who = el('div', 'ap-row ap-center sh-who');
+      who.appendChild(btn(shWho < 0 ? 'on' : '', 'Wszyscy', function () { shWho = -1; renderShift(offset); }));
+      for (var w = 0; w < all.length; w++) (function (k) {
+        who.appendChild(btn(shWho === k ? 'on' : '', shName(all[k]) || 'Osoba ' + (k + 1), function () { shWho = k; renderShift(offset); }));
+      })(w);
+      body.appendChild(who);
     }
     var now = new Date(), first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     var nav = el('div', 'ap-row ap-center');
@@ -554,12 +599,16 @@ var KalApps = (function () {
     for (i = 0; i < lead; i++) grid.appendChild(el('div', 'sh-cell sh-empty'));
     var days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), today = ymd(now);
     for (var d = 1; d <= days; d++) {
-      var date = new Date(first.getFullYear(), first.getMonth(), d), lab = shiftOf(date), c = shiftColor(lab);
-      var cell = el('div', 'sh-cell' + (ymd(date) === today ? ' sh-today' : '') + (c ? '' : ' sh-free'));
+      var date = new Date(first.getFullYear(), first.getMonth(), d);
+      var cell = el('div', 'sh-cell' + (ymd(date) === today ? ' sh-today' : '') + (multi ? ' sh-multi' : ''));
       cell.appendChild(el('div', 'sh-day', d));
-      var tag = el('div', 'sh-lab', lab);
-      if (c) tag.style.background = c;
-      cell.appendChild(tag);
+      for (var k = 0; k < people.length; k++) {
+        var lab = shiftAt(people[k], date), c = shiftColor(lab, people[k]), m = multi ? shMark(people[k]) : '';
+        if (!lab) continue;
+        var tag = el('div', 'sh-lab' + (c ? '' : ' sh-off'), (m ? m + ' ' : '') + lab);
+        if (c) tag.style.background = c;
+        cell.appendChild(tag);
+      }
       grid.appendChild(cell);
     }
     body.appendChild(grid);
@@ -580,6 +629,219 @@ var KalApps = (function () {
         if (view === 'events') renderEvents();
       }
     });
+  }
+  // własne wpisy (serwer: /api/notes) – synchronizowane między urządzeniami konta
+  var notes = [], notesAsked = 0, noteDlg = null;
+  try { notes = JSON.parse(load('kal_notes')) || []; } catch (e) { notes = []; }
+  function notesSave() {
+    notes.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.id - b.id; });
+    store('kal_notes', JSON.stringify(notes));
+  }
+  function notesTick(force) {
+    if (!K.loggedIn()) return;
+    if (!force && Date.now() - notesAsked < 15 * 60000) return;
+    notesAsked = Date.now();
+    KalAuth.api('GET', '/api/notes?_=' + Date.now(), null, function (st, d) {
+      if (st !== 200) return;
+      notes = d.items || []; notesSave();
+      renderMain();
+      if (view === 'events' && !noteDlg) renderEvents();
+    });
+  }
+  function noteItems(fromDate, toYmd) {
+    var out = [], from = ymd(fromDate);
+    for (var i = 0; i < notes.length; i++) if (notes[i].date >= from && notes[i].date <= toYmd)
+      out.push({ date: notes[i].date, allday: true, title: notes[i].title, note: true, nid: notes[i].id, start: 0 });
+    return out;
+  }
+  function delNote(nid, b) {
+    if (b.getAttribute('data-armed') !== '1') {  // pierwsze dotknięcie – „Usuń?”, drugie – usuwa
+      b.setAttribute('data-armed', '1'); b.innerHTML = ''; b.appendChild(document.createTextNode('Usuń?'));
+      b.className = 'ap-btn ev-del armed';
+      setTimeout(function () { if (b.parentNode) { b.setAttribute('data-armed', ''); b.innerHTML = '✕'; b.className = 'ap-btn ev-del'; } }, 4000);
+      return;
+    }
+    b.disabled = true;
+    KalAuth.api('POST', '/api/notes/' + nid + '/delete', {}, function (st) {
+      if (st === 200 || st === 404) {
+        for (var i = notes.length - 1; i >= 0; i--) if (notes[i].id === nid) notes.splice(i, 1);
+        notesSave(); renderMain(); renderEvents();
+      } else { b.disabled = false; b.innerHTML = ''; b.appendChild(document.createTextNode('✗ błąd')); }
+    });
+  }
+  function openNoteDlg() {
+    if (noteDlg) return;
+    var now = new Date(), box = el('div', 'ev-dlg'), card = el('div', 'ev-dlg-box');
+    // dwie linijki u góry ekranu (klawiatura telefonu zasłania dół): „Nowy wpis [data]” / „[tekst] [OK] [✕]”
+    var date = el('input', 'ev-dlg-date');
+    date.type = 'date'; date.value = evPick || ymd(now);
+    var txt = el('input', 'ev-dlg-text');
+    txt.type = 'text'; txt.maxLength = 120; txt.placeholder = 'np. Wizyta u dentysty 16:00';
+    txt.setAttribute('autocomplete', 'off');
+    var msg = el('div', 'ev-dlg-msg', '');
+    var l1 = el('div', 'ev-dlg-l1'), row = el('div', 'ev-dlg-l2');
+    function shut() { if (box.parentNode) box.parentNode.removeChild(box); noteDlg = null; touch(); }
+    function ok() {
+      var t = txt.value.replace(/\s+/g, ' ').replace(/^ | $/g, ''), d = date.value;
+      if (!t) { msg.innerHTML = ''; msg.appendChild(document.createTextNode('Wpisz treść.')); txt.focus(); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { msg.innerHTML = ''; msg.appendChild(document.createTextNode('Wybierz dzień.')); return; }
+      okB.disabled = true;
+      KalAuth.api('POST', '/api/notes', { date: d, title: t }, function (st, r) {
+        okB.disabled = false;
+        if (st !== 200) { msg.innerHTML = ''; msg.appendChild(document.createTextNode((r && r.message) || 'Nie udało się zapisać.')); return; }
+        notes.push(r.item); notesSave();
+        shut();
+        if (evMode === 'month') {  // pokaż miesiąc i dzień z nowym wpisem
+          var p = r.item.date.split('-');
+          evOffset = (+p[0] - now.getFullYear()) * 12 + (+p[1] - 1 - now.getMonth());
+          evPick = r.item.date;
+        }
+        renderEvents(); renderMain();
+      });
+    }
+    var okB = btn('on', 'OK', ok);
+    row.appendChild(okB);
+    row.appendChild(btn('', '✕', shut));
+    txt.onkeydown = function (ev) { touch(); if (ev.keyCode === 13) ok(); else if (ev.keyCode === 27) shut(); };
+    txt.oninput = date.onchange = touch;
+    box.onclick = function (ev) { ev.stopPropagation(); touch(); if (ev.target === box) shut(); };
+    l1.appendChild(el('span', 'ev-dlg-title', 'Nowy wpis')); l1.appendChild(date);
+    row.insertBefore(txt, row.firstChild);
+    card.appendChild(l1); card.appendChild(row); card.appendChild(msg);
+    box.appendChild(card);
+    root.appendChild(box);
+    noteDlg = box;
+    setTimeout(function () { try { txt.focus(); } catch (e) {} }, 50);
+  }
+  // ======================= notatki (bez daty; serwer: /api/memos) =======================
+  var memos = [], memosAsked = 0, memoDlg = null, memoSort = load('kal_memo_sort') === 'tag' ? 'tag' : 'date';
+  try { memos = JSON.parse(load('kal_memos')) || []; } catch (e) { memos = []; }
+  function memosSave() { store('kal_memos', JSON.stringify(memos)); }
+  function memosTick(force) {
+    if (!K.loggedIn() || apps().tiles.memo === false) return;
+    if (!force && Date.now() - memosAsked < 15 * 60000) return;
+    memosAsked = Date.now();
+    KalAuth.api('GET', '/api/memos?_=' + Date.now(), null, function (st, d) {
+      if (st !== 200) return;
+      memos = d.items || []; memosSave();
+      renderMain();
+      if (view === 'memo' && !memoDlg) renderMemos();
+    });
+  }
+  function memoTag(id) {  // {t: kategoria, i: pozycja na liście z ustawień} albo null (brak / usunięta)
+    var t = apps().memo_tags;
+    for (var i = 0; id && i < t.length; i++) if (t[i].id === id) return { t: t[i], i: i };
+    return null;
+  }
+  function memoSorted(all) {  // zrobione zawsze na dole; „data dodania” – najnowsze u góry
+    var n = apps().memo_tags.length, list = [];
+    for (var i = 0; i < memos.length; i++) if (all || !memos[i].done) list.push(memos[i]);
+    function rank(m) { var t = memoTag(m.tag); return t ? t.i : n; }
+    list.sort(function (a, b) {
+      if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+      if (memoSort === 'tag' && rank(a) !== rank(b)) return rank(a) - rank(b);
+      return (b.created - a.created) || (b.id - a.id);
+    });
+    return list;
+  }
+  function memoPut(m) {
+    for (var i = 0; i < memos.length; i++) if (memos[i].id === m.id) { memos[i] = m; return; }
+    memos.push(m);
+  }
+  function tagText(t) { return (t.icon ? t.icon + ' ' : '') + t.name; }
+  function armed(b, label) {  // pierwsze dotknięcie – „Usuń?”, drugie – wykonuje
+    if (b.getAttribute('data-armed') === '1') return true;
+    b.setAttribute('data-armed', '1'); b.innerHTML = ''; b.appendChild(document.createTextNode('Usuń?'));
+    b.className += ' armed';
+    setTimeout(function () {
+      if (!b.parentNode) return;
+      b.setAttribute('data-armed', ''); b.innerHTML = ''; b.appendChild(document.createTextNode(label));
+      b.className = b.className.replace(/ armed/g, '');
+    }, 4000);
+    return false;
+  }
+  function memoSet(m, patch, b) {
+    if (b) b.disabled = true;
+    KalAuth.api('POST', '/api/memos/' + m.id, patch, function (st, r) {
+      if (st === 200) { memoPut(r.item); memosSave(); renderMain(); }
+      else if (st === 404) { memosTick(true); return; }
+      renderMemos();
+      if (st !== 200) flashNote((r && r.message) || 'Nie udało się zapisać – sprawdź internet.');
+    });
+  }
+  function delMemo(m, b) {
+    if (!armed(b, '✕')) return;
+    b.disabled = true;
+    KalAuth.api('POST', '/api/memos/' + m.id + '/delete', {}, function (st) {
+      if (st === 200 || st === 404) {
+        for (var i = memos.length - 1; i >= 0; i--) if (memos[i].id === m.id) memos.splice(i, 1);
+        memosSave(); renderMain(); renderMemos();
+      } else { b.disabled = false; b.innerHTML = ''; b.appendChild(document.createTextNode('✗ błąd')); }
+    });
+  }
+  function renderMemos() {
+    var body = frame('🗒 Notatki');
+    var r = el('div', 'ap-row ap-center ev-modes');
+    r.appendChild(btn('ev-add', '＋', function () { openMemoDlg(null); }));
+    r.appendChild(btn(memoSort === 'date' ? 'on' : '', '🕒 Data dodania', function () { memoSort = 'date'; store('kal_memo_sort', 'date'); renderMemos(); }));
+    r.appendChild(btn(memoSort === 'tag' ? 'on' : '', '🏷 Kategoria', function () { memoSort = 'tag'; store('kal_memo_sort', 'tag'); renderMemos(); }));
+    (root.querySelector('.ap-head') || body).appendChild(r);
+    var list = memoSorted(true), head = null;
+    if (!list.length) { body.appendChild(el('div', 'ap-note', 'Brak notatek. Dotknij ＋, aby dodać.')); return; }
+    for (var i = 0; i < list.length; i++) (function (m) {
+      var t = memoTag(m.tag);
+      var h = m.done ? 'Zrobione' : memoSort === 'tag' ? (t ? tagText(t.t) : 'Bez kategorii') : null;
+      if (h !== null && h !== head) { head = h; body.appendChild(el('div', 'ev-day mm-head', h)); }
+      var row = el('div', 'mm-item' + (m.done ? ' done' : ''));
+      row.appendChild(btn('mm-chk' + (m.done ? ' on' : ''), m.done ? '✓' : ' ', function (ev, b) { memoSet(m, { done: !m.done }, b); }));
+      var tx = el('span', 'mm-text');
+      if (t && memoSort !== 'tag') tx.appendChild(el('span', 'mm-tag', tagText(t.t)));
+      tx.appendChild(document.createTextNode(m.text));
+      tx.onclick = function () { openMemoDlg(m); };
+      row.appendChild(tx);
+      row.appendChild(btn('mm-btn', '✎', function () { openMemoDlg(m); }));
+      row.appendChild(btn('mm-btn mm-del', '✕', function (ev, b) { delMemo(m, b); }));
+      body.appendChild(row);
+    })(list[i]);
+  }
+  function openMemoDlg(m) {
+    if (memoDlg) return;
+    // jak „Nowy wpis” w kalendarzu: dwie linijki u góry ekranu – „Notatka [kategoria]” / „[tekst] [OK] [✕]”
+    var box = el('div', 'ev-dlg'), card = el('div', 'ev-dlg-box'), msg = el('div', 'ev-dlg-msg', '');
+    var l1 = el('div', 'ev-dlg-l1'), row = el('div', 'ev-dlg-l2');
+    var sel = el('select', 'ev-dlg-date mm-sel'), tags = apps().memo_tags, o = el('option', '', 'bez kategorii');
+    o.value = ''; sel.appendChild(o);
+    for (var i = 0; i < tags.length; i++) { o = el('option', '', tagText(tags[i])); o.value = tags[i].id; sel.appendChild(o); }
+    var last = load('kal_memo_tag');  // nowa notatka – ostatnio wybrana kategoria
+    sel.value = m ? (memoTag(m.tag) ? m.tag : '') : (memoTag(last) ? last : '');
+    var txt = el('input', 'ev-dlg-text');
+    txt.type = 'text'; txt.maxLength = 300; txt.placeholder = 'np. Kupić mleko'; txt.value = m ? m.text : '';
+    txt.setAttribute('autocomplete', 'off');
+    function say(t) { msg.innerHTML = ''; msg.appendChild(document.createTextNode(t)); }
+    function shut() { if (box.parentNode) box.parentNode.removeChild(box); memoDlg = null; touch(); }
+    function ok() {
+      var t = txt.value.replace(/\s+/g, ' ').replace(/^ | $/g, '');
+      if (!t) { say('Wpisz treść.'); txt.focus(); return; }
+      okB.disabled = true;
+      KalAuth.api('POST', m ? '/api/memos/' + m.id : '/api/memos', { text: t, tag: sel.value }, function (st, r) {
+        okB.disabled = false;
+        if (st !== 200) { say((r && r.message) || 'Nie udało się zapisać.'); return; }
+        if (!m) store('kal_memo_tag', sel.value);
+        memoPut(r.item); memosSave();
+        shut(); renderMemos(); renderMain();
+      });
+    }
+    var okB = btn('on', 'OK', ok);
+    row.appendChild(txt); row.appendChild(okB); row.appendChild(btn('', '✕', shut));
+    txt.onkeydown = function (ev) { touch(); if (ev.keyCode === 13) ok(); else if (ev.keyCode === 27) shut(); };
+    txt.oninput = sel.onchange = touch;
+    box.onclick = function (ev) { ev.stopPropagation(); touch(); if (ev.target === box) shut(); };
+    l1.appendChild(el('span', 'ev-dlg-title', m ? 'Edycja notatki' : 'Nowa notatka')); l1.appendChild(sel);
+    card.appendChild(l1); card.appendChild(row); card.appendChild(msg);
+    box.appendChild(card);
+    root.appendChild(box);
+    memoDlg = box;
+    setTimeout(function () { try { txt.focus(); } catch (e) {} }, 50);
   }
   function dayLabel(dateStr, now) {
     var t = ymd(now), tm = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
@@ -613,11 +875,35 @@ var KalApps = (function () {
     }
     return out;
   }
+  function shiftItems(fromDate, toYmd) {  // grafik pracy jako pozycja dnia (bez dni wolnych)
+    var out = [], a = apps(), people = shPeople(a);
+    if (!a.events_shift || !people.length) return out;
+    for (var d = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate()); ymd(d) <= toYmd;
+         d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+      for (var k = 0; k < people.length; k++) {
+        var lab = shiftAt(people[k], d), m = people.length > 1 || shMark(people[k]) ? shMark(people[k]) : '';
+        if (lab && !/^wolne$/i.test(lab)) out.push({ date: ymd(d), allday: true, title: (m ? m + ' ' : '') + lab, shift: true,
+          color: shiftColor(lab, people[k]), start: 0 });
+      }
+    }
+    return out;
+  }
+  function garbageItems(fromDate, toYmd) {
+    var out = [], g = garbageList(), from = ymd(fromDate);
+    if (!apps().events_garbage) return out;
+    for (var i = 0; i < g.length; i++) if (g[i].date >= from && g[i].date <= toYmd)
+      out.push({ date: g[i].date, allday: true, title: g[i].label || g[i].type, gar: true, gtype: g[i].type, start: 0 });
+    return out;
+  }
+  var GAR_COLORS = { zmieszane: '#6b6b6b', plastik: '#f2c200', papier: '#2f6fd6', szklo: '#2e9e4f',
+    bio: '#8b5a2b', gabaryty: '#a050c0', popiol: '#9a9a9a', elektro: '#e05a2b', platnosc: '#e8e8e8', inne: '#777' };
+  function rank(e) { return e.hol ? 0 : e.shift ? 1 : e.gar ? 2 : e.note ? 3 : e.allday ? 3 : 4; }
   function withHolidays(list, fromDate, toYmd) {
-    var all = holidayItems(fromDate, toYmd, list).concat(list);
+    var all = holidayItems(fromDate, toYmd, list).concat(shiftItems(fromDate, toYmd), garbageItems(fromDate, toYmd),
+      noteItems(fromDate, toYmd), list);
     all.sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-      if (!!a.hol !== !!b.hol) return a.hol ? -1 : 1;        // święto na górze dnia
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);     // święto, grafik, odpady, cały dzień, godziny
       if (a.allday !== b.allday) return a.allday ? -1 : 1;
       return (a.start || 0) - (b.start || 0);
     });
@@ -629,23 +915,36 @@ var KalApps = (function () {
   }
   var evMode = load('kal_ev_mode') === 'month' ? 'month' : 'list', evOffset = 0, evPick = null;
   function evRow(e, now) {
-    var row = el('div', 'ev-item' + (e.hol ? ' ev-hol' + (e.free ? ' ev-free' : '') : ''));
-    row.appendChild(el('span', 'ev-time', e.hol ? (e.free ? 'dzień wolny' : 'święto') : e.allday ? 'cały dzień' : hm(new Date(e.start * 1000))));
-    row.appendChild(el('span', 'ev-title', e.title));
-    if (!e.hol && (apps().ics.length > 1 || e.where))
+    var row = el('div', 'ev-item' + (e.hol ? ' ev-hol' + (e.free ? ' ev-free' : '') : '') + (e.shift ? ' ev-shift' : '') + (e.gar ? ' ev-gar' : '') +
+      (e.note ? ' ev-note' : ''));
+    if (e.note) (function (nid) {  // własny wpis – ✕ usuwa (po potwierdzeniu)
+      row.appendChild(btn('ev-del', '✕', function (ev, b) { delNote(nid, b); }));
+    })(e.nid);
+    row.appendChild(el('span', 'ev-time', e.hol ? (e.free ? 'dzień wolny' : 'święto') : e.shift ? 'grafik' : e.gar ? 'odpady' : e.note ? 'wpis' :
+      e.allday ? 'cały dzień' : hm(new Date(e.start * 1000))));
+    var tt = el('span', 'ev-title');
+    if (e.shift || e.gar) {
+      var dot = el('span', 'ev-dot');
+      dot.style.background = e.shift ? e.color || '#2f6fd6' : GAR_COLORS[e.gtype] || GAR_COLORS.inne;
+      tt.appendChild(dot);
+    }
+    tt.appendChild(document.createTextNode(e.title));
+    row.appendChild(tt);
+    if (!e.hol && !e.shift && !e.gar && !e.note && (apps().ics.length > 1 || e.where))
       row.appendChild(el('span', 'ev-cal', (e.where ? e.where + ' · ' : '') + (apps().ics.length > 1 ? e.cal : '')));
     return row;
   }
   function modeBtn(body) {
     var r = el('div', 'ap-row ap-center ev-modes');
+    r.appendChild(btn('ev-add', '＋', function () { openNoteDlg(); }));  // nowy wpis (na wybrany dzień albo dziś)
     r.appendChild(btn(evMode === 'list' ? 'on' : '', '☰ Lista', function () { evMode = 'list'; store('kal_ev_mode', 'list'); renderEvents(); }));
-    r.appendChild(btn(evMode === 'month' ? 'on' : '', '📅 Kalendarz', function () { evMode = 'month'; store('kal_ev_mode', 'month'); evOffset = 0; evPick = null; renderEvents(); }));
+    r.appendChild(btn(evMode === 'month' ? 'on' : '', '📅 Miesiąc', function () { evMode = 'month'; store('kal_ev_mode', 'month'); evOffset = 0; evPick = null; renderEvents(); }));
     var head = root.querySelector('.ap-head');
     (head || body).appendChild(r);  // w poziomie po prawej obok „Wstecz”, w pionie (CSS) pod spodem
   }
   function renderEvents() {
-    var body = frame('📅 Wydarzenia'), now = new Date();
-    if (!events && apps().ics.length) { body.appendChild(el('div', 'ap-note', 'Pobieram…')); eventsTick(true); return; }
+    var body = frame('📅 Kalendarz'), now = new Date();
+    if (!events && apps().ics.length && !eventsAsked) { body.appendChild(el('div', 'ap-note', 'Pobieram…')); eventsTick(true); return; }
     modeBtn(body);
     if (evMode === 'month') { renderEvMonth(body, now); return; }
     var days = apps().events_days || 14;
@@ -682,8 +981,21 @@ var KalApps = (function () {
       var cell = btn('sh-cell ec-cell' + (key === today ? ' sh-today' : '') + (evPick === key ? ' ec-pick' : '') +
         (free || date.getDay() === 0 ? ' ec-red' : ''), '', function () { evPick = evPick === key ? null : key; renderEvents(); });
       cell.appendChild(el('div', 'sh-day', date.getDate()));
-      for (k = 0; k < list.length && k < 2; k++) cell.appendChild(el('div', 'ec-ev' + (list[k].hol ? ' ec-hol' : ''), list[k].title));
-      if (list.length > 2) cell.appendChild(el('div', 'ec-more', '+' + (list.length - 2)));
+      var rest = [];
+      for (k = 0; k < list.length; k++) {
+        if (list[k].shift) {  // grafik – kolorowa etykieta jak w kafelku „Grafik”
+          var tag = el('div', 'sh-lab ec-sh', list[k].title);
+          tag.style.background = list[k].color;
+          cell.appendChild(tag);
+        } else rest.push(list[k]);
+      }
+      for (k = 0; k < rest.length && k < 2; k++) {
+        var ev = el('div', 'ec-ev' + (rest[k].hol ? ' ec-hol' : '') + (rest[k].gar ? ' ec-gar' : '') + (rest[k].note ? ' ec-note' : ''));
+        if (rest[k].gar) { var gd = el('span', 'ev-dot'); gd.style.background = GAR_COLORS[rest[k].gtype] || GAR_COLORS.inne; ev.appendChild(gd); }
+        ev.appendChild(document.createTextNode(rest[k].title));
+        cell.appendChild(ev);
+      }
+      if (rest.length > 2) cell.appendChild(el('div', 'ec-more', '+' + (rest.length - 2)));
       grid.appendChild(cell);
     })(new Date(first.getFullYear(), first.getMonth(), d));
     body.appendChild(grid);
@@ -871,16 +1183,117 @@ var KalApps = (function () {
     e.innerHTML = '';
     if (text) e.appendChild(document.createTextNode(text));
   }
+  var cardsTop = null;
+  var SH_DAYS = ['nie.', 'pon.', 'wto.', 'śro.', 'czw.', 'pią.', 'sob.'];  // jak w karcie prognozy
   function renderMain() {
+    renderMainLines();
+    // linijki grafiku/wydarzeń przesuwają karty – dopasuj je jeszcze raz (tylko gdy coś się przesunęło)
+    var c = $('cards'), tp = c ? c.getBoundingClientRect().top : 0;
+    if (tp !== cardsTop && K.fit) { cardsTop = tp; K.fit(); }
+  }
+  // karta „Kalendarz” na ekranie głównym (zamiast „Odbiór śmieci”) – najbliższe pozycje, ile się zmieści;
+  // dotknięcie otwiera kafelek „Kalendarz”
+  var evCardOn = null;
+  function evCardVisible() {
+    var a = apps();
+    return K.loggedIn() && a.events_card && a.tiles.events !== false;
+  }
+  function renderEvCard(now) {
+    var card = $('card-events'), ul = $('evcard');
+    if (!card || !ul) return;
+    var on = evCardVisible();
+    var cards = $('cards');  // klasa na #cards (body.className nadpisuje app.js)
+    cards.className = cards.className.replace(/(^| )ev-card/g, '') + (on ? ' ev-card' : '');
+    card.className = 'card' + (on ? '' : ' hidden');
+    if (on) {
+      var days = apps().events_days || 14, today = ymd(now), tm = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+      var list = withHolidays(upcoming(now, days), now, ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days)));
+      var html = '';
+      for (var i = 0; i < list.length && i < 15; i++) {
+        var e = list[i], p = e.date.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]);
+        var when = e.date === today ? 'dziś' : e.date === tm ? 'jutro' : DAY_SHORT[d.getDay()] + ' ' + d.getDate() + '.' + pad(d.getMonth() + 1);
+        if (!e.allday) when += ' ' + hm(new Date(e.start * 1000));
+        var dot = e.shift ? e.color || '#2f6fd6' : e.gar ? GAR_COLORS[e.gtype] || GAR_COLORS.inne : e.hol ? '#d9534f' : '#7fb0ff';
+        html += '<li' + (e.date === today || e.date === tm ? ' class="soon"' : '') + '><span class="when">' + when +
+          '</span><span class="dot" style="background:' + dot + '"></span><span class="gl">' + esc(e.title) + '</span></li>';
+      }
+      if (!html) html = '<li class="none">Brak wydarzeń w najbliższych ' + rangeText(days) + '.</li>';
+      ul.innerHTML = html;
+      ul.setAttribute('data-full', html);
+    }
+    if (on !== evCardOn) { evCardOn = on; if (K.fit) K.fit(); }  // karta doszła/znikła – układ kart się zmienia
+    else fitEvCard();
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  var memoCardOn = null;
+  function memoCardVisible() { var a = apps(); return K.loggedIn() && a.memo_main && a.tiles.memo !== false; }
+  function renderMemoCard() {  // niezrobione notatki (kolejność jak w kafelku), ile się zmieści; dotknięcie – kafelek
+    var card = $('card-memo'), ul = $('memocard');
+    if (!card || !ul) return;
+    var on = memoCardVisible();
+    card.className = 'card' + (on ? '' : ' hidden');
+    if (on) {
+      var a = apps(), list = memoSorted(false), html = '', shown = 0;
+      for (var i = 0; i < list.length && shown < 20; i++) {
+        var t = memoTag(list[i].tag);
+        // „tylko wybrane kategorie” (ustawienia); „none” = notatki bez kategorii
+        if (!a.memo_main_all && a.memo_main_tags.indexOf(t ? list[i].tag : 'none') < 0) continue;
+        shown++;
+        html += '<li><span class="mi">' + esc(t && t.t.icon ? t.t.icon : '•') + '</span><span class="gl">' + esc(list[i].text) + '</span></li>';
+      }
+      if (!html) html = '<li class="none">Brak notatek – dotknij, aby dodać.</li>';
+      ul.innerHTML = html;
+      ul.setAttribute('data-full', html);
+    }
+    if (on !== memoCardOn) { memoCardOn = on; if (K.fit) K.fit(); }
+    else fitList('card-memo', 'memocard');
+  }
+  (function () {
+    var card = $('card-memo');
+    if (card) card.onclick = function () { if (memoCardVisible()) openApp('memo'); };
+  })();
+  function fitEvCard() { fitList('card-events', 'evcard'); fitList('card-memo', 'memocard'); }
+  function fitList(cardId, ulId) {  // pozycje, które nie mieszczą się na ekranie – chowamy (pierwsza zostaje zawsze)
+    var card = $(cardId), ul = $(ulId), box = $('cards');
+    if (!card || !ul || card.offsetWidth === 0) return;
+    if (ul.getAttribute('data-full')) ul.innerHTML = ul.getAttribute('data-full');
+    var items = ul.getElementsByTagName('li'), pad = parseFloat(getComputedStyle(card).paddingBottom) || 0;
+    var lim = Math.min(box.getBoundingClientRect().bottom, window.innerHeight || 9999) + 1;
+    if (card.getBoundingClientRect().top > lim - 40) return;
+    while (items.length > 1 && (items[items.length - 1].getBoundingClientRect().bottom + pad > lim ||
+                                card.scrollHeight > card.clientHeight + 1)) ul.removeChild(items[items.length - 1]);
+  }
+  (function () {
+    var card = $('card-events');
+    if (card) card.onclick = function () { if (evCardVisible()) openApp('events'); };
+  })();
+  function renderMainLines() {
     var now = new Date(), a = apps(), on = K.loggedIn();
     renderCamCard();
+    renderEvCard(now);
+    renderMemoCard();
     // grafik
-    var s1 = on && a.shift.main !== false && a.tiles.shift !== false ? shiftOf(now) : '';
-    setLine('shift-line', s1 ? '🗓 Grafik: dziś ' + s1 + ' · jutro ' + shiftOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)) : '');
+    var ppl = on && a.shift.main !== false && a.tiles.shift !== false ? shPeople(a) : [];
+    var s1 = shDay(now, ppl);
+    var shParts = [], shDays = s1 ? Math.max(1, Math.min(7, +a.shift.days || 2)) : 0;
+    for (var sd = 0; sd < shDays; sd++) {  // dziś, jutro, nie., pon. … (kilka osób: „dziś 👨 1zm, 👩 2zm”)
+      var sdt = new Date(now.getFullYear(), now.getMonth(), now.getDate() + sd);
+      shParts.push((sd === 0 ? 'dziś' : sd === 1 ? 'jutro' : SH_DAYS[sdt.getDay()]) + ' ' + (shDay(sdt, ppl) || '–'));
+    }
+    setLine('shift-line', s1 ? '🗓 Grafik: ' + shParts.join(' · ') : '');
     // wydarzenia: dziś (pozostałe), a wieczorem – jutro
     var ev = '';
-    if (on && a.events_main && a.ics.length && a.tiles.events !== false && events) {
-      var list = upcoming(now, 1), today = ymd(now), parts = [], day = '';
+    if (on && a.events_main && a.tiles.events !== false && ((a.ics.length && events) || notes.length)) {
+      // wydarzenia z kalendarzy + własne wpisy (dziś i jutro)
+      var list = upcoming(now, 1).concat(noteItems(now, ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))));
+      list.sort(function (x, y) {
+        if (x.date !== y.date) return x.date < y.date ? -1 : 1;
+        if (x.allday !== y.allday) return x.allday ? -1 : 1;
+        return (x.start || 0) - (y.start || 0);
+      });
+      var today = ymd(now), parts = [], day = '';
       if (a.events_tomorrow) {  // zawsze: dziś (co zostało) i jutro
         var byDay = { d: [], j: [] };
         for (var i = 0; i < list.length; i++) {
@@ -921,23 +1334,28 @@ var KalApps = (function () {
     var mk = hm(now);
     if (mk !== lastMin) {
       lastMin = mk;
-      if (K.loggedIn()) { checkAlarms(now); eventsTick(false); }
+      if (K.loggedIn()) { checkAlarms(now); eventsTick(false); notesTick(false); memosTick(false); }
       if (view === 'radio') updRadio();
     }
     if (timer.end || now.getSeconds() === 0) renderMain();
     setTimeout(tick, 1000 - now.getMilliseconds() + 10);
   }
 
-  var evKey = null;
+  var evKey = null, notesVer = null;
   function update() {  // nowe dane z serwera
     renderMain();
     var a = apps(), k = (a.events_days || 14) + '|' + a.ics.length;  // zmiana w ustawieniach – pobierz od razu
     eventsTick(evKey !== null && k !== evKey);
     evKey = k;
-    if (view && view !== 'tiles' && !edit) openApp(view);
+    var v = (K.data() || {}).v;  // zmiana na koncie (np. wpis dodany na innym urządzeniu) – pobierz wpisy od razu
+    var vch = notesVer !== null && v !== notesVer;
+    notesTick(vch); memosTick(vch);  // notatki też (np. odhaczone na innym urządzeniu)
+    notesVer = v;
+    if (view === 'memo') { if (!memoDlg) renderMemos(); }
+    else if (view && view !== 'tiles' && !edit && !noteDlg) openApp(view);
   }
 
   renderMain();
   tick();
-  return { update: update, close: close, open: openTiles };
+  return { update: update, close: close, open: openTiles, fitEvents: fitEvCard };
 })();

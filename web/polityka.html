@@ -39,7 +39,10 @@
         wygląd ekranu, harmonogram odbioru odpadów z wgranego pliku .ics, link do powiadomień, jeśli go podasz,
         historia pobranych z niego komunikatów i Twój filtr (które rodzaje ukrywać), a także ustawienia kafelków:
         budziki, lista stacji radiowych, grafik pracy, przyciski Smart Home (opis i link), adresy kalendarzy (np. tajny adres iCal Google)
-        oraz adresy podglądu kamer (obraz z kamery pobiera bezpośrednio Twoje urządzenie – nie przechodzi przez serwer Serwisu).
+        oraz adresy podglądu kamer (obraz z kamery pobiera bezpośrednio Twoje urządzenie – nie przechodzi przez serwer Serwisu),
+        a także własne wpisy dodane w kafelku „Kalendarz” (data i treść) i notatki z kafelka „Notatki” (treść, kategoria,
+        odhaczenie, data dodania) – przechowywane, aby były widoczne na wszystkich Twoich urządzeniach,
+        do czasu ich usunięcia albo usunięcia konta.
         Cel: wyświetlanie kalendarza zgodnie z Twoimi ustawieniami. Podstawa: wykonanie umowy.</li>
       <li><b>Dane techniczne</b> – adres IP, data i godzina żądania oraz informacje o przeglądarce w logach serwera,
         a także – tymczasowo, w pamięci serwera – liczba prób wysłania kodu i logowania.
@@ -73,6 +76,9 @@
     <ul>
       <li><b>Open-Meteo</b> (open-meteo.com) – do wyszukiwania miejscowości (wysyłana jest wpisana nazwa)
         i prognozy pogody (wysyłane są współrzędne miejscowości);</li>
+      <li><b>IMGW-PIB</b> (danepubliczne.imgw.pl) – po włączeniu ostrzeżeń serwer pobiera ogólną listę ostrzeżeń
+        dla całej Polski (nie wysyła żadnych danych o Tobie), a <b>GUGiK</b> (uldk.gugik.gov.pl) otrzymuje jednorazowo
+        współrzędne ustawionej miejscowości, aby ustalić powiat (zapisywany przy koncie);</li>
       <li><b>Radio Browser</b> (radio-browser.info) – do wyszukiwania stacji radiowych (wysyłana jest wpisana nazwa).
         Dźwięk stacji (https) Twoje urządzenie pobiera <b>bezpośrednio od nadawcy</b> – nadawca widzi wtedy Twój adres IP,
         jak przy każdym radiu internetowym. Tylko po włączeniu opcji „Radio przez serwer” stacje http płyną przez serwer
@@ -93,6 +99,16 @@
       <li>W <b>pamięci przeglądarki</b> (localStorage) zapisujemy token zalogowania urządzenia, Twój adres e-mail
         (żeby nie wpisywać go ponownie), kopię ustawień i wydarzeń, stan minutnika i drzemki – dzięki temu kalendarz działa także bez internetu.
         Aplikacja jest też zapisywana w pamięci podręcznej przeglądarki (service worker).</li>
+      <li><b>Zdjęcia w ramce na zdjęcia</b> i jej ustawienia są zapisywane wyłącznie w pamięci przeglądarki na Twoim urządzeniu
+        (IndexedDB) – nie są wysyłane na nasz serwer ani nigdzie indziej. Usuniesz je w ustawieniach ramki
+        albo czyszcząc dane strony w przeglądarce (wylogowanie ich nie usuwa).</li>
+      <li><b>Zdjęcia wysyłane na inne urządzenie</b> (funkcja „Wyślij zdjęcia na inne urządzenie”) są szyfrowane
+        w Twojej przeglądarce kluczem urządzenia docelowego (szyfrowanie end-to-end: AES-256-GCM + RSA-OAEP).
+        Na serwerze leży tylko zaszyfrowana paczka – bez nazwy pliku i bez klucza do jej odczytania – i jest usuwana
+        zaraz po pobraniu przez urządzenie, a najpóźniej po <b>2 dniach</b>. Serwer zapisuje przy tym klucz publiczny
+        urządzenia (nie pozwala on odczytać zdjęć), datę i rozmiar paczki oraz licznik wysłanych paczek (do statystyk).</li>
+      <li>Kalendarz z ramką zgłasza serwerowi wyłącznie <b>liczbę</b> zdjęć w ramce (np. „12”) – do zbiorczych statystyk
+        korzystania z funkcji. Same zdjęcia, ich nazwy i miniatury nie są przesyłane.</li>
       <li>Jeden <b>niezbędny plik cookie sesji</b> – tylko gdy logujesz się linkiem z e-maila
         (np. na komputerze), ważny do 30 dni.</li>
       <li>Nie używamy cookie reklamowych ani narzędzi analitycznych firm trzecich.</li>

@@ -80,6 +80,14 @@
           <select id="d-names_size" class="pct"></select></label>
       </div>
       <div class="hint">Imiona, które nie mieszczą się w karcie, i tak są automatycznie zmniejszane.</div>
+      <label>Wielkość tekstu w kartach (pogoda, najbliższe godziny, kalendarz, odpady, słońce)
+        <select id="d-cards_size">
+          <option value="130">130%</option><option value="120">120%</option><option value="110">110%</option>
+          <option value="100">auto (100%)</option><option value="95">95%</option><option value="90">90%</option>
+          <option value="85">85%</option><option value="80">80%</option><option value="75">75%</option>
+          <option value="70">70%</option><option value="60">60%</option><option value="50">50%</option>
+        </select></label>
+      <div class="hint">Mniejszy tekst = więcej pozycji w kartach (np. więcej godzin prognozy albo terminów).</div>
       <label>Grubość cyfr godziny
         <select id="d-clock_weight">
           <option value="200">cienka (domyślnie)</option><option value="300">lekka</option>
@@ -124,6 +132,18 @@
     </section>
 
     <section>
+      <h2>Ostrzeżenia IMGW</h2>
+      <p class="hint">Oficjalne ostrzeżenia Instytutu Meteorologii i Gospodarki Wodnej dla Twojej okolicy – w linijce pod datą,
+        w kolorze stopnia zagrożenia (długi tekst przewija się). Powiat ustalany jest z miejscowości ustawionej wyżej.</p>
+      <label class="check"><input type="checkbox" id="d-warn_meteo"> Ostrzeżenia meteorologiczne (dla powiatu)</label>
+      <label class="check"><input type="checkbox" id="d-warn_hydro"> Ostrzeżenia hydrologiczne – np. wezbrania rzek (dla województwa)</label>
+      <label class="check"><input type="checkbox" id="d-warn_sound"> 🔔 Dźwięk przy nowym ostrzeżeniu
+        (ten sam co dla powiadomień, z zachowaniem godzin ciszy)</label>
+      <div id="warn-area" class="hint"></div>
+      <button type="button" id="warn-snd" class="kal-btn">🔔 Dźwięk i godziny ciszy</button>
+    </section>
+
+    <section>
       <h2>Ochrona ekranu</h2>
       <p class="hint">Ekran świecący cały czas może się „wypalić” (zostają ślady cyfr). Pomaga przesuwanie obrazu i przyciemnianie nocą.</p>
       <label>Przesuwanie obrazu co minutę
@@ -147,7 +167,7 @@
     <section>
       <h2>Kafelki na kalendarzu</h2>
       <p class="hint">Dotknięcie ekranu kalendarza pokazuje kafelki z aplikacjami (ostatni – „Wstecz”, po 10 s bez dotyku
-        powrót sam). Zaznacz, które mają być widoczne. „Wydarzenia” pokazują polskie święta i kalendarze dodane niżej. Radio włączasz w sekcji „Radio”, „Dom” (Smart Home) – w „Zaawansowane”.</p>
+        powrót sam). Zaznacz, które mają być widoczne. „Kalendarz” pokazuje polskie święta i kalendarze dodane niżej (opcjonalnie też grafik i odbiór odpadów). Radio włączasz w sekcji „Radio”, „Dom” (Smart Home) – w „Zaawansowane”.</p>
       <div class="checks" id="ap-tiles"></div>
     </section>
 
@@ -188,7 +208,12 @@
       <h2>🗓 Grafik pracy</h2>
       <p class="hint">Tak jak w <a href="https://pliki.d4g.pl/udost/generator-grafik.html" target="_blank" rel="noopener">generatorze grafiku</a>:
         data pierwszego dnia cyklu i kolejne dni cyklu, oddzielone przecinkami (puste lub „wolne” = wolne).
-        Cykl powtarza się w nieskończoność.</p>
+        Cykl powtarza się w nieskończoność. Jeden dzień – do 30 znaków (np. kilka osób: „1zm ja/2zm Damian/3zm Bartek”),
+        cały cykl – do 62 dni.</p>
+      <div class="row memo-tag">
+        <label>Ikona<input id="ap-sh-icon" maxlength="8" placeholder="emoji"></label>
+        <label>Imię lub inicjały (opcjonalnie – gdy grafików jest kilka)<input id="ap-sh-name" maxlength="20" placeholder="np. Tata, DG"></label>
+      </div>
       <div class="row">
         <label>Pierwszy dzień cyklu<input type="date" id="ap-sh-start"></label>
       </div>
@@ -196,7 +221,20 @@
       <button type="button" id="ap-sh-p4" class="kal-btn">Preset: 4 dni</button>
       <button type="button" id="ap-sh-p21" class="kal-btn">Preset: 3 tygodnie (21 dni)</button>
       <p class="hint" id="ap-sh-preview"></p>
+      <h3 class="sub">Grafiki innych osób (rodzina)</h3>
+      <p class="hint">Każda osoba ma własny cykl. Na kalendarzu przy zmianie widać jej ikonkę (albo imię/inicjały, gdy nie ma ikonki),
+        a w kafelku „Grafik” można pokazać wszystkich naraz albo jedną osobę.</p>
+      <div id="ap-sh-more"></div>
+      <button type="button" id="ap-sh-add" class="kal-btn">+ Dodaj osobę</button>
       <label class="check"><input type="checkbox" id="ap-sh-main"> Pokazuj „dziś / jutro” na ekranie głównym</label>
+      <label>Ile dni w linijce na ekranie głównym
+        <select id="ap-sh-days">
+          <option value="1">tylko dziś</option><option value="2">dziś i jutro (domyślnie)</option>
+          <option value="3">3 dni</option><option value="4">4 dni</option><option value="5">5 dni</option>
+          <option value="6">6 dni</option><option value="7">7 dni</option>
+        </select></label>
+      <label class="check"><input type="checkbox" id="ap-ev-shift"> Połącz grafik z kalendarzem – zmiany widać w kafelku
+        „Kalendarz” (lista i widok miesiąca), bez osobnego kafelka „Grafik”</label>
     </section>
 
     <section>
@@ -208,16 +246,36 @@
       <button type="button" id="ap-ics-add" class="kal-btn">+ Dodaj kalendarz</button>
       <button type="button" id="ap-ics-test" class="kal-btn">🔎 Sprawdź</button>
       <p class="hint" id="ap-ics-result"></p>
-      <label>Kafelek „Wydarzenia” pokazuje
+      <label>Kafelek „Kalendarz” pokazuje
         <select id="ap-ev-days">
           <option value="7">7 dni do przodu</option><option value="14">2 tygodnie do przodu</option>
           <option value="31">miesiąc do przodu</option><option value="92">3 miesiące do przodu</option>
           <option value="183">pół roku do przodu</option><option value="365">rok do przodu</option>
         </select></label>
-      <label class="check"><input type="checkbox" id="ap-ev-hol"> Pokazuj polskie święta w kafelku „Wydarzenia”
+      <label class="check"><input type="checkbox" id="ap-ev-hol"> Pokazuj polskie święta w kafelku „Kalendarz”
         (wbudowane – nie trzeba dodawać kalendarza świąt z Google)</label>
-      <label class="check"><input type="checkbox" id="ap-ev-main"> Pokazuj dzisiejsze wydarzenia na ekranie głównym</label>
+      <label class="check"><input type="checkbox" id="ap-ev-gar"> Pokazuj odbiór odpadów w kafelku „Kalendarz”</label>
+      <label class="check"><input type="checkbox" id="ap-ev-main"> Pokazuj dzisiejsze wydarzenia i wpisy na ekranie głównym (linijka pod godziną)</label>
       <label class="check"><input type="checkbox" id="ap-ev-tom"> …i jutrzejsze (cały dzień, nie tylko wieczorem)</label>
+      <label class="check"><input type="checkbox" id="ap-ev-card"> Na ekranie głównym zamiast „Odbiór śmieci” pokazuj listę
+        najbliższych wydarzeń (tyle, ile się zmieści; dotknięcie otwiera kalendarz)</label>
+    </section>
+
+    <section>
+      <h2>🗒 Notatki</h2>
+      <p class="hint">Kafelek „Notatki” – lista spraw bez daty (do zrobienia, zakupy…). Notatki dodajesz, poprawiasz,
+        odhaczasz i usuwasz na kalendarzu (dotknij ekranu → „Notatki”), sortujesz wg daty dodania albo kategorii.
+        Widać je na wszystkich Twoich urządzeniach. Kategorie możesz zmienić i dodać własne (ikona, np. emoji, i nazwa).</p>
+      <label class="check"><input type="checkbox" id="ap-memo-main"> Pokazuj notatki na ekranie głównym
+        (karta z listą – tyle, ile się zmieści; dotknięcie otwiera notatki)</label>
+      <div class="memo-which">
+        <label class="check"><input type="radio" name="memo-which" id="ap-memo-all"> wszystkie</label>
+        <label class="check"><input type="radio" name="memo-which" id="ap-memo-sel"> tylko wybrane kategorie:</label>
+        <div class="checks" id="ap-memo-pick"></div>
+      </div>
+      <h3 class="sub">Kategorie</h3>
+      <div id="ap-memo-tags"></div>
+      <button type="button" id="ap-memo-add" class="kal-btn">+ Dodaj kategorię</button>
     </section>
 
     <details id="adv-box" class="adv">
@@ -228,7 +286,7 @@
       <h2>Powiadomienia</h2>
       <p class="hint">Link (https://…) do listy zdarzeń w JSON – np. z panelu kamer
         (<code>…/api/recent-notifications?t=TOKEN</code>) albo temat ntfy (<code>https://ntfy.sh/twoj-temat</code>).
-        Najnowsze zdarzenie pojawi się pod datą, przez 10 minut wyróżnione.</p>
+        Najnowsze zdarzenie pojawi się pod datą (przez pierwsze 10 minut wyróżnione) i zniknie po czasie ustawionym niżej.</p>
       <label>Link<input id="notif" placeholder="https://…" inputmode="url"></label>
       <label>Telefon sprawdza powiadomienia co
         <select id="notif-poll">
@@ -240,8 +298,16 @@
           <option value="3600">1 godzinę</option>
         </select>
       </label>
+      <label>Jak długo pokazywać powiadomienie na ekranie
+        <select id="d-notif_minutes">
+          <option value="5">5 minut</option><option value="10">10 minut</option><option value="15">15 minut</option>
+          <option value="30">30 minut</option><option value="60">1 godzinę (domyślnie)</option>
+          <option value="120">2 godziny</option><option value="360">6 godzin</option><option value="720">12 godzin</option>
+          <option value="1440">24 godziny</option>
+        </select>
+      </label>
       <label class="check"><input type="checkbox" id="notif-sound"> 🔔 Dźwięk przy nowym powiadomieniu</label>
-      <div class="row">
+      <div class="row" id="snd-box">
         <label>Dźwięk<select id="d-sound"></select></label>
         <label>Powtórzenia
           <select id="d-sound_repeat">
@@ -327,5 +393,6 @@
 <script src="/static/sound.js"></script>
 <script src="/static/ustawienia.js"></script>
 <script src="/static/ustawienia-apps.js"></script>
+<script src="/static/ramka.js"></script>
 </body>
 </html>

@@ -22,7 +22,7 @@ var KalSetApps = (function () {
 
   var A = null, dirty = false;
   var TILES = [['timer', '⏱ Minutnik'], ['alarm', '⏰ Budzik'], ['radio', '📻 Radio'], ['shift', '🗓 Grafik'],
-    ['events', '📅 Wydarzenia (kalendarz Google)'], ['home', '🏠 Dom (Smart Home)'], ['weather', '🌡 Pogoda godzinowa']];
+    ['events', '📅 Kalendarz (wydarzenia, święta)'], ['memo', '🗒 Notatki'], ['home', '🏠 Dom (Smart Home)'], ['weather', '🌡 Pogoda godzinowa']];
   var DAYS = [[1, 'pn'], [2, 'wt'], [3, 'śr'], [4, 'cz'], [5, 'pt'], [6, 'sb'], [0, 'nd']];
   function changed() { dirty = true; var i = $('save-info'); if (i) i.innerHTML = 'Niezapisane zmiany'; }
 
@@ -31,7 +31,7 @@ var KalSetApps = (function () {
     A.tiles = A.tiles || {}; A.alarms = A.alarms || []; A.stations = A.stations || [];
     A.shift = A.shift || { start: '', cycle: [], main: true }; A.home = A.home || []; A.ics = A.ics || [];
     dirty = false;
-    renderTiles(); radioBox(); renderAlarms(); renderStations(); renderShift(); renderHome(); renderIcs(); renderCams();
+    renderTiles(); radioBox(); renderAlarms(); renderStations(); renderShift(); renderHome(); renderIcs(); renderCams(); renderMemo();
   }
 
   // ---------- kafelki ----------
@@ -254,21 +254,71 @@ var KalSetApps = (function () {
       '2zm', '2zm', '2zm', '2zm', '2zm', '12 noc', 'wolne']
   };
   function renderShift() {
+    $('ap-ev-shift').checked = A.events_shift === true;
     $('ap-sh-start').value = A.shift.start || '';
+    $('ap-sh-icon').value = A.shift.icon || '';
+    $('ap-sh-name').value = A.shift.name || '';
     $('ap-sh-cycle').value = (A.shift.cycle || []).join(', ');
     $('ap-sh-main').checked = A.shift.main !== false;
+    $('ap-sh-days').value = String(A.shift.days || 2);
+    $('ap-sh-days').disabled = !$('ap-sh-main').checked;
     preview();
+    renderMore();
   }
-  function readShift() {
-    var v = $('ap-sh-cycle').value.split(/[,;\n]/), c = [];
+  function parseCycle(text) {
+    var v = text.split(/[,;\n]/), c = [];
     for (var i = 0; i < v.length; i++) c.push(v[i].replace(/^\s+|\s+$/g, ''));
     while (c.length && !c[c.length - 1]) c.pop();
-    A.shift = { start: $('ap-sh-start').value, cycle: c, main: $('ap-sh-main').checked };
+    return c;
+  }
+  function renderMore() {  // grafiki innych osób
+    var box = $('ap-sh-more');
+    if (!box) return;
+    if (!A.shift.more) A.shift.more = [];
+    box.innerHTML = '';
+    for (var i = 0; i < A.shift.more.length; i++) (function (p, idx) {
+      var card = el('div', { 'class': 'ap-card' });
+      var r1 = el('div', { 'class': 'row memo-tag' });
+      var ic = el('input', { maxlength: '8', value: p.icon || '', placeholder: 'emoji' });
+      var li = el('label', {}, 'Ikona'); li.appendChild(ic);
+      var nm = el('input', { maxlength: '20', value: p.name || '', placeholder: 'np. Ania, AK' });
+      var ln = el('label', {}, 'Imię lub inicjały'); ln.appendChild(nm);
+      r1.appendChild(li); r1.appendChild(ln);
+      var st = el('input', { type: 'date', value: p.start || '' });
+      var ls = el('label', {}, 'Pierwszy dzień cyklu'); ls.appendChild(st);
+      var cy = el('input', { value: (p.cycle || []).join(', '), placeholder: '1zm, 2zm, wolne, wolne' });
+      var lc = el('label', {}, 'Cykl'); lc.appendChild(cy);
+      var pv = el('p', { 'class': 'hint' });
+      function upd() {
+        p.icon = ic.value; p.name = nm.value; p.start = st.value; p.cycle = parseCycle(cy.value);
+        pv.innerHTML = ''; pv.appendChild(document.createTextNode(previewText(p)));
+      }
+      ic.oninput = nm.oninput = cy.oninput = st.onchange = function () { upd(); changed(); };
+      card.appendChild(r1); card.appendChild(ls); card.appendChild(lc);
+      card.appendChild(button('Preset: 4 dni', function () { cy.value = PRESETS.p4.join(', '); upd(); changed(); }, 'mini'));
+      card.appendChild(button('Preset: 21 dni', function () { cy.value = PRESETS.p21.join(', '); upd(); changed(); }, 'mini'));
+      card.appendChild(button('Usuń osobę', function () { A.shift.more.splice(idx, 1); changed(); renderMore(); }, 'kal-link'));
+      card.appendChild(pv);
+      upd();
+      box.appendChild(card);
+    })(A.shift.more[i], i);
+  }
+  $('ap-sh-add').onclick = function () {
+    if (!A.shift.more) A.shift.more = [];
+    if (A.shift.more.length >= 5) { flash('Najwyżej 5 dodatkowych osób.', true); return; }
+    A.shift.more.push({ icon: '', name: '', start: $('ap-sh-start').value || '', cycle: [] }); changed(); renderMore();
+  };
+  function readShift() {
+    A.shift = { start: $('ap-sh-start').value, cycle: parseCycle($('ap-sh-cycle').value), main: $('ap-sh-main').checked,
+      days: +$('ap-sh-days').value || 2, icon: $('ap-sh-icon').value, name: $('ap-sh-name').value, more: A.shift.more || [] };
+    $('ap-sh-days').disabled = !A.shift.main;
   }
   function preview() {
     var out = $('ap-sh-preview'); out.innerHTML = '';
-    var sh = A.shift;
-    if (!sh.start || !sh.cycle.length) { out.appendChild(el('span', {}, 'Wpisz datę startu i cykl.')); return; }
+    out.appendChild(el('span', {}, previewText(A.shift)));
+  }
+  function previewText(sh) {
+    if (!sh.start || !sh.cycle || !sh.cycle.length) return 'Wpisz datę startu i cykl.';
     var p = sh.start.split('-'), now = new Date(), names = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'];
     var parts = [];
     for (var i = 0; i < 14; i++) {
@@ -277,9 +327,9 @@ var KalSetApps = (function () {
       var v = diff < 0 ? '–' : (sh.cycle[diff % sh.cycle.length] || 'wolne');
       parts.push(names[d.getDay()] + ' ' + d.getDate() + '.' + pad(d.getMonth() + 1) + ': ' + v);
     }
-    out.appendChild(el('span', {}, 'Najbliższe dni: ' + parts.join(' · ')));
+    return 'Najbliższe dni: ' + parts.join(' · ');
   }
-  $('ap-sh-start').onchange = $('ap-sh-cycle').oninput = $('ap-sh-main').onchange = function () { readShift(); preview(); changed(); };
+  $('ap-sh-icon').oninput = $('ap-sh-name').oninput = $('ap-sh-start').onchange = $('ap-sh-cycle').oninput = $('ap-sh-main').onchange = $('ap-sh-days').onchange = function () { readShift(); preview(); changed(); };
   $('ap-sh-p4').onclick = function () { $('ap-sh-cycle').value = PRESETS.p4.join(', '); readShift(); preview(); changed(); };
   $('ap-sh-p21').onclick = function () { $('ap-sh-cycle').value = PRESETS.p21.join(', '); readShift(); preview(); changed(); };
 
@@ -397,6 +447,8 @@ var KalSetApps = (function () {
     $('ap-ev-tom').checked = A.events_tomorrow === true;
     $('ap-ev-tom').disabled = !$('ap-ev-main').checked;
     $('ap-ev-hol').checked = A.events_holidays !== false;
+    $('ap-ev-gar').checked = A.events_garbage === true;
+    $('ap-ev-card').checked = A.events_card === true;
     $('ap-ev-days').value = String(A.events_days || 14);
     for (var i = 0; i < A.ics.length; i++) (function (c, idx) {
       var card = el('div', { 'class': 'ap-card' });
@@ -414,6 +466,9 @@ var KalSetApps = (function () {
   $('ap-ev-main').onchange = function () { A.events_main = this.checked; $('ap-ev-tom').disabled = !this.checked; changed(); };
   $('ap-ev-tom').onchange = function () { A.events_tomorrow = this.checked; changed(); };
   $('ap-ev-hol').onchange = function () { A.events_holidays = this.checked; changed(); };
+  $('ap-ev-gar').onchange = function () { A.events_garbage = this.checked; changed(); };
+  $('ap-ev-card').onchange = function () { A.events_card = this.checked; changed(); };
+  $('ap-ev-shift').onchange = function () { A.events_shift = this.checked; changed(); };
   $('ap-ev-days').onchange = function () { A.events_days = +this.value; changed(); };
   $('ap-ics-add').onclick = function () {
     if (A.ics.length >= 5) { flash('Najwyżej 5 kalendarzy.', true); return; }
@@ -430,6 +485,71 @@ var KalSetApps = (function () {
       if (d.errors && d.errors.length) t += ' ✗ Nie udało się pobrać: ' + d.errors.join(', ') + ' (sprawdź link).';
       out.appendChild(document.createTextNode(t));
     });
+  };
+
+  // ---------- notatki: kategorie ----------
+  function renderMemo() {
+    var box = $('ap-memo-tags');
+    if (!box) return;
+    if (!A.memo_tags) A.memo_tags = [];
+    $('ap-memo-main').checked = A.memo_main === true;
+    if (!A.memo_main_tags) A.memo_main_tags = [];
+    $('ap-memo-all').checked = A.memo_main_all !== false;
+    $('ap-memo-sel').checked = A.memo_main_all === false;
+    memoPick();
+    box.innerHTML = '';
+    if (!A.memo_tags.length) box.appendChild(el('p', { 'class': 'hint' }, 'Brak kategorii – notatki będą bez oznaczeń.'));
+    for (var i = 0; i < A.memo_tags.length; i++) (function (t, idx) {
+      var row = el('div', { 'class': 'row memo-tag' });
+      var ic = el('input', { maxlength: '8', value: t.icon || '', placeholder: '📌' });
+      ic.oninput = function () { t.icon = ic.value; changed(); memoPick(); };
+      var li = el('label', {}, 'Ikona'); li.appendChild(ic);
+      var nm = el('input', { maxlength: '20', value: t.name || '', placeholder: 'np. Zakupy' });
+      nm.oninput = function () { t.name = nm.value; changed(); memoPick(); };
+      var ln = el('label', {}, 'Nazwa'); ln.appendChild(nm);
+      row.appendChild(li); row.appendChild(ln);
+      row.appendChild(button('Usuń', function () {
+        var k = A.memo_main_tags.indexOf(t.id);
+        if (k >= 0) A.memo_main_tags.splice(k, 1);
+        A.memo_tags.splice(idx, 1); changed(); renderMemo();
+      }, 'kal-link'));
+      box.appendChild(row);
+    })(A.memo_tags[i], i);
+  }
+  function memoPick() {  // które kategorie na karcie ekranu głównego (gdy „tylko wybrane”)
+    var box = $('ap-memo-pick');
+    if (!box) return;
+    box.innerHTML = '';
+    var off = !A.memo_main || A.memo_main_all !== false;
+    $('ap-memo-all').disabled = $('ap-memo-sel').disabled = !A.memo_main;
+    var list = A.memo_tags.concat([{ id: 'none', icon: '', name: 'bez kategorii' }]);
+    for (var i = 0; i < list.length; i++) (function (t) {
+      if (!t.id) return;
+      var lab = el('label', { 'class': 'check' }), cb = el('input', { type: 'checkbox' });
+      cb.checked = A.memo_main_tags.indexOf(t.id) >= 0;
+      cb.disabled = off;
+      cb.onchange = function () {
+        var k = A.memo_main_tags.indexOf(t.id);
+        if (cb.checked && k < 0) A.memo_main_tags.push(t.id);
+        if (!cb.checked && k >= 0) A.memo_main_tags.splice(k, 1);
+        changed();
+      };
+      lab.appendChild(cb); lab.appendChild(document.createTextNode(' ' + ((t.icon ? t.icon + ' ' : '') + (t.name || '…'))));
+      box.appendChild(lab);
+    })(list[i]);
+  }
+  function memoId() {  // id nowej kategorii od razu (żeby można ją było zaznaczyć przed zapisem)
+    var s = '';
+    while (s.length < 8) s += Math.floor(Math.random() * 36).toString(36);
+    return s;
+  }
+  if ($('ap-memo-main')) $('ap-memo-main').onchange = function () { A.memo_main = this.checked; changed(); memoPick(); };
+  if ($('ap-memo-all')) $('ap-memo-all').onchange = function () { A.memo_main_all = true; changed(); memoPick(); };
+  if ($('ap-memo-sel')) $('ap-memo-sel').onchange = function () { A.memo_main_all = false; changed(); memoPick(); };
+  if ($('ap-memo-add')) $('ap-memo-add').onclick = function () {
+    if (!A.memo_tags) A.memo_tags = [];
+    if (A.memo_tags.length >= 12) { flash('Najwyżej 12 kategorii.', true); return; }
+    A.memo_tags.push({ id: memoId(), icon: '', name: '' }); changed(); renderMemo();
   };
 
   // ---------- zapis ----------
@@ -450,7 +570,7 @@ var KalSetApps = (function () {
       if (cb) cb(st === 200);
     });
   }
-  function renderAll() { renderTiles(); radioBox(); renderAlarms(); renderStations(); renderShift(); renderHome(); renderIcs(); renderCams(); }
+  function renderAll() { renderTiles(); radioBox(); renderAlarms(); renderStations(); renderShift(); renderHome(); renderIcs(); renderCams(); renderMemo(); }
 
   // „Odśwież aplikację” – w zainstalowanej aplikacji nie ma przycisku przeładowania przeglądarki.
   // Czyści pamięć podręczną (service worker pobierze wszystko na nowo) i przeładowuje stronę.

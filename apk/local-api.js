@@ -11,7 +11,12 @@
   var UA = 'kalendarz-d4g-apk/1.0';
   var POLL_CHOICES = [3, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600];
   var SOUNDS = ['dingdong', 'chime', 'beep', 'bell', 'alarm'];
-  var TILES = ['timer', 'alarm', 'radio', 'shift', 'home', 'events', 'camera', 'weather'];
+  var TILES = ['timer', 'alarm', 'radio', 'shift', 'home', 'events', 'memo', 'camera', 'weather'];
+  // kategorie notatek (kafelek „Notatki”) – użytkownik może je zmieniać i dodawać własne
+  var MEMO_TAGS = [{ id: 'todo', icon: '📝', name: 'Do zrobienia' }, { id: 'imp', icon: '❗', name: 'Ważne' },
+    { id: 'shop', icon: '🛒', name: 'Zakupy' }];
+  var MEMO_TAG_RX = /^[a-z0-9]{1,12}$/, DATE_RX = /^\d{4}-\d{2}-\d{2}$/;
+  var NOTES_MAX = 2000, NOTE_LEN = 120, MEMOS_MAX = 500, MEMO_LEN = 300;
   var CAMERA_TYPES = ['image', 'mjpeg', 'hls', 'page', 'rtsp'];
   var EVENTS_DAYS = [7, 14, 31, 92, 183, 365];
   var HISTORY_KEEP = 300, HISTORY_DAYS = 30;
@@ -22,7 +27,8 @@
     shift: 4, night_dim: false, night_from: 22, night_to: 6, night_level: 50, night_clock_only: false,
     sound: 'dingdong', sound_repeat: 2, clock_weight: 200,
     show_weather: true, show_forecast: true, show_hourly: false, hourly_count: 0, hourly_step: 1,
-    names_size: 100, quiet: false, quiet_from: 22, quiet_to: 7
+    names_size: 100, cards_size: 100, notif_minutes: 60, warn_meteo: false, warn_hydro: false, warn_sound: true,
+    quiet: false, quiet_from: 22, quiet_to: 7
   };
 
   // Popularne polskie stacje (lista z serwera, 03.12.2026)
@@ -114,14 +120,17 @@
     // w aplikacji telefon gra też stacje http (bez serwera), więc „radio_proxy” = zawsze wł.
     return { radio_proxy: true, tiles: tiles, alarms: [], stations: [],
       shift: { start: '', cycle: [], main: true }, home: [], ics: [], events_main: true,
-      events_days: 14, events_holidays: true, events_tomorrow: false, cameras: [], camera_main: false };
+      events_days: 14, events_holidays: true, events_tomorrow: false,
+      events_shift: false, events_garbage: false, events_card: false, cameras: [], camera_main: false,
+      memo_tags: clone(MEMO_TAGS), memo_main: false, memo_main_all: true, memo_main_tags: [] };
   }
 
   function fresh() {
     return { place: 'Warszawa', lat: 52.2297, lon: 21.0122, theme: 'dark', refresh_minutes: 60,
       notifications_url: '', notif_poll_seconds: 60, notif_sound: true, display: clone(DISPLAY_DEFAULTS),
       garbage: [], garbage_source: '', garbage_updated: 0, garbage_hidden: [],
-      notif_hidden: [], notif_history: [], apps: appsDefaults(), v: 1, created: now() };
+      notif_hidden: [], notif_history: [], apps: appsDefaults(), v: 1, created: now(),
+      notes: [], memos: [], next_id: 1, area: null };
   }
 
   var DB = null;
@@ -145,10 +154,12 @@
     num('clock_size', 50, 160); num('date_size', 50, 160); num('shift', 0, 20);
     num('night_from', 0, 23); num('night_to', 0, 23); num('night_level', 10, 90); num('sound_repeat', 1, 10);
     num('clock_weight', 100, 900); num('hourly_count', 0, 12); num('hourly_step', 1, 4); num('names_size', 50, 160);
+    num('cards_size', 50, 130); num('notif_minutes', 1, 1440);
     num('quiet_from', 0, 23); num('quiet_to', 0, 23);
     if (inArr(SOUNDS, raw.sound)) d.sound = raw.sound;
     var bools = ['show_seconds', 'show_holiday', 'show_names', 'show_sun', 'show_garbage', 'show_notif',
-      'night_dim', 'night_clock_only', 'show_weather', 'show_forecast', 'show_hourly', 'quiet'];
+      'night_dim', 'night_clock_only', 'show_weather', 'show_forecast', 'show_hourly', 'quiet',
+      'warn_meteo', 'warn_hydro', 'warn_sound'];
     for (var i = 0; i < bools.length; i++) if (raw[bools[i]] !== undefined) d[bools[i]] = !!raw[bools[i]];
     return d;
   }
@@ -193,11 +204,29 @@
       }
     }
     if (raw.shift && typeof raw.shift === 'object') {
-      var sh = raw.shift, start = s(sh.start, 10), cycle = [];
-      if (Array.isArray(sh.cycle)) for (i = 0; i < sh.cycle.length && i < 62; i++) cycle.push(s(sh.cycle[i], 20));
-      while (cycle.length && !cycle[cycle.length - 1]) cycle.pop();
-      out.shift = { start: /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : '', cycle: cycle, main: sh.main === undefined ? true : !!sh.main };
+      var sh = raw.shift, start = s(sh.start, 10), more = [];
+      // grafiki innych osób (rodzina): ikonka + imię/inicjały, własny start i cykl
+      (Array.isArray(sh.more) ? sh.more.slice(0, 5) : []).forEach(function (p) {
+        if (!p || typeof p !== 'object') return;
+        var ps = s(p.start, 10), pc = cleanCycle(p.cycle), name = cleanNote(p.name, 20), icon = cleanNote(p.icon, 8);
+        if (pc.length || name || icon) more.push({ name: name, icon: icon, start: DATE_RX.test(ps) ? ps : '', cycle: pc });
+      });
+      out.shift = { start: DATE_RX.test(start) ? start : '', cycle: cleanCycle(sh.cycle),
+        main: sh.main === undefined ? true : !!sh.main, days: clamp(toInt(sh.days, 2) || 2, 1, 7),
+        name: cleanNote(sh.name, 20), icon: cleanNote(sh.icon, 8), more: more };
     }
+    ['events_shift', 'events_garbage', 'events_card', 'memo_main', 'memo_main_all'].forEach(function (key) {
+      if (raw[key] !== undefined) out[key] = !!raw[key];
+    });
+    if (Array.isArray(raw.memo_tags)) out.memo_tags = cleanMemoTags(raw.memo_tags);
+    if (Array.isArray(raw.memo_main_tags)) {
+      var pick = {};
+      raw.memo_main_tags.slice(0, 20).forEach(function (x) { x = s(x, 12); if (x === 'none' || MEMO_TAG_RX.test(x)) pick[x] = 1; });
+      out.memo_main_tags = Object.keys(pick).sort();
+    }
+    var tagIds = { none: 1 };  // bez usuniętych kategorii
+    (out.memo_tags || []).forEach(function (x) { tagIds[x.id] = 1; });
+    out.memo_main_tags = (out.memo_main_tags || []).filter(function (x) { return tagIds[x]; });
     if (Array.isArray(raw.home)) {
       out.home = [];
       for (i = 0; i < raw.home.length && i < 30; i++) {
@@ -233,6 +262,32 @@
     if (raw.events_holidays !== undefined) out.events_holidays = !!raw.events_holidays;
     if (raw.events_days !== undefined && inArr(EVENTS_DAYS, toInt(raw.events_days, 0))) out.events_days = toInt(raw.events_days, 14);
     out.radio_proxy = true;
+    return out;
+  }
+
+  // zwykły tekst: bez znaków sterujących i < > (jak clean_note na serwerze)
+  function cleanNote(text, limit) {
+    var x = String(text === null || text === undefined ? '' : text)
+      .replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, ' ')
+      .replace(/[<>]/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+    return x.slice(0, limit || NOTE_LEN);
+  }
+  function cleanCycle(v) {
+    var cycle = Array.isArray(v) ? v.slice(0, 62).map(function (c) { return cleanNote(c, 30); }) : [];
+    while (cycle.length && !cycle[cycle.length - 1]) cycle.pop();
+    return cycle;
+  }
+  function cleanMemoTags(items) {
+    var out = [], seen = {};
+    items.slice(0, 12).forEach(function (x) {
+      if (!x || typeof x !== 'object') return;
+      var icon = cleanNote(x.icon, 8), name = cleanNote(x.name, 20);
+      if (!icon && !name) return;
+      var id = s(x.id, 12).toLowerCase();
+      if (!MEMO_TAG_RX.test(id) || seen[id]) id = hex(8);
+      seen[id] = 1;
+      out.push({ id: id, icon: icon, name: name });
+    });
     return out;
   }
 
@@ -883,6 +938,90 @@
     });
   }
 
+  // ───────────────────────── własne wpisy w kalendarzu i notatki ─────────────────────────
+
+  function newId() { var u = db(); u.next_id = (u.next_id || 1) + 1; return u.next_id - 1; }
+  function noteDate(v) {
+    v = String(v || '');
+    if (!DATE_RX.test(v)) return null;
+    var p = v.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return d.getUTCFullYear() === +p[0] && d.getUTCMonth() === +p[1] - 1 && +p[0] >= 2000 && +p[0] <= 2100 ? v : null;
+  }
+  function memoTag(v) { v = s(v, 12); return MEMO_TAG_RX.test(v) ? v : ''; }
+  function memoOut(m) { return { id: m.id, text: m.text, tag: m.tag, done: !!m.done, created: m.created }; }
+  function findMemo(id) { var l = db().memos; for (var i = 0; i < l.length; i++) if (l[i].id === id) return i; return -1; }
+
+  // ───────────────────────── ostrzeżenia IMGW (danepubliczne.imgw.pl, bez klucza) ─────────────────────────
+  // Telefon sam ustala powiat (GUGiK ULDK, z ustawionych współrzędnych) i pobiera listy IMGW najwyżej co 10 minut.
+
+  var IMGW = { at: 0, meteo: [], hydro: [] }, IMGW_TTL = 10 * 60000, TERYT_FAIL = {};
+  var IMGW_URLS = { meteo: 'https://danepubliczne.imgw.pl/api/data/warningsmeteo',
+    hydro: 'https://danepubliczne.imgw.pl/api/data/warningshydro' };
+  function imgwData() {
+    if (Date.now() - IMGW.at < IMGW_TTL) return Promise.resolve(IMGW);
+    IMGW.at = Date.now();  // także przy błędzie – nie pytamy IMGW przy każdym odświeżeniu
+    return Promise.all(['meteo', 'hydro'].map(function (k) {
+      return getJson(IMGW_URLS[k], { timeout: 15 }).then(function (d) { if (Array.isArray(d)) IMGW[k] = d; }, function () {});
+    })).then(function () { return IMGW; });
+  }
+  function imgwTs(text) {  // '2026-12-05 11:00:00' (czas polski) -> sekundy; brak / 9999 -> null
+    var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/.exec(String(text || ''));
+    if (!m || +m[1] >= 9000) return null;
+    return Math.floor(new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() / 1000);
+  }
+  function userArea() {
+    var u = db(), lat = parseFloat(u.lat), lon = parseFloat(u.lon);
+    if (isNaN(lat) || isNaN(lon)) return Promise.resolve(null);
+    var key = lat.toFixed(3) + ',' + lon.toFixed(3);
+    if (u.area && u.area.key === key) return Promise.resolve(u.area.teryt ? u.area : null);
+    if (Date.now() - (TERYT_FAIL[key] || 0) < 3600000) return Promise.resolve(null);
+    var url = 'https://uldk.gugik.gov.pl/?request=GetCountyByXY&xy=' + lon.toFixed(5) + ',' + lat.toFixed(5) +
+      ',4326&result=teryt,county,voivodeship';
+    return get(url, { timeout: 8 }).then(function (r) {
+      var lines = String(r.text || '').replace(/^\s+|\s+$/g, '').split(/\r?\n/);
+      var parts = lines.length > 1 && lines[0].replace(/\s/g, '') === '0' ? lines[1].split('|') : [];
+      var teryt = parts.length && /^\d{4}$/.test(parts[0].trim()) ? parts[0].trim() : '';
+      u.area = { key: key, teryt: teryt, county: teryt && parts[1] ? parts[1].trim().slice(0, 60) : '',
+        woj: teryt && parts[2] ? parts[2].trim().toLowerCase().slice(0, 40) : '' };
+      save();
+      return teryt ? u.area : null;
+    }, function () { TERYT_FAIL[key] = Date.now(); return null; });
+  }
+  function apiWarnings() {
+    var d = cleanDisplay(db().display), meteo = d.warn_meteo, hydro = d.warn_hydro;
+    if (!(meteo || hydro)) return [200, { items: [], area: null, enabled: false }];
+    return userArea().then(function (area) {
+      if (!area) return [200, { items: [], area: null, enabled: true,
+        message: 'Nie udało się ustalić powiatu dla ustawionej miejscowości (ostrzeżenia IMGW są tylko dla Polski).' }];
+      return imgwData().then(function (data) {
+        var nowS = now(), out = [];
+        if (meteo) data.meteo.forEach(function (w) {
+          if (!w || typeof w !== 'object' || (w.teryt || []).indexOf(area.teryt) < 0) return;
+          var to = imgwTs(w.obowiazuje_do);
+          if (to && to < nowS) return;
+          out.push({ id: 'm' + String(w.id).slice(0, 40), kind: 'meteo', level: toInt(w.stopien, 0) || 0,
+            title: String(w.nazwa_zdarzenia || 'Ostrzeżenie').slice(0, 80), text: String(w.tresc || '').slice(0, 600),
+            prob: String(w.prawdopodobienstwo || '').slice(0, 4), from: imgwTs(w.obowiazuje_od), to: to });
+        });
+        if (hydro) data.hydro.forEach(function (w) {
+          if (!w || typeof w !== 'object') return;
+          var lvl = toInt(w['stopień'] !== undefined ? w['stopień'] : w.stopien, 0) || 0;
+          var areas = (w.obszary || []).filter(function (o) { return o && typeof o === 'object' && String(o.wojewodztwo || '').toLowerCase() === area.woj; });
+          if (lvl < 1 || !areas.length) return;  // -1 = susza hydrologiczna (stała) – pomijamy
+          var to = imgwTs(w.data_do);
+          if (to && to < nowS) return;
+          var where = areas.map(function (o) { var x = String(o.opis || ''), i = x.indexOf(', '); return i >= 0 ? x.slice(i + 2) : x; }).join('; ').slice(0, 200);
+          out.push({ id: 'h' + String(w.numer) + String(w.opublikowano).slice(0, 19), kind: 'hydro', level: lvl,
+            title: String(w.zdarzenie || 'Ostrzeżenie hydrologiczne').slice(0, 80),
+            text: (where ? where + ': ' : '') + String(w.przebieg || '').slice(0, 500),
+            prob: String(w.prawdopodobienstwo || '').slice(0, 4), from: imgwTs(w.data_od), to: to });
+        });
+        out.sort(function (a, b) { return b.level - a.level || (a.from || 0) - (b.from || 0); });
+        return [200, { items: out.slice(0, 10), enabled: true, area: area.county + (area.woj ? ', woj. ' + area.woj : '') }];
+      });
+    });
+  }
+
   // ───────────────────────── router ─────────────────────────
 
   function query(path) {
@@ -903,6 +1042,12 @@
       if (p === '/api/weather') return apiWeather();
       if (p === '/api/geocode') return apiGeocode(q.q);
       if (p === '/api/events') return apiEvents();
+      if (p === '/api/warnings') return apiWarnings();
+      if (p === '/api/notes') {
+        var nl = db().notes.slice().sort(function (a, b) { return cmp(a.date, b.date) || a.id - b.id; });
+        return [200, { items: nl.map(function (n) { return { id: n.id, date: n.date, title: n.title }; }) }];
+      }
+      if (p === '/api/memos') return [200, { items: db().memos.map(memoOut) }];
       if (p === '/api/radio/search') return apiRadioSearch(q.q, q.country);
       if (p === '/api/radio/popular') return [200, { items: RADIO_POPULAR.map(function (r) { return { name: r[0], url: r[1], direct: true, popular: true }; }) }];
     } else {
@@ -937,6 +1082,48 @@
         });
       }
       if (p === '/api/radio/play') return apiRadioPlay(body);
+      if (p === '/api/notes') {
+        var nd = noteDate(body.date), nt = cleanNote(body.title, NOTE_LEN);
+        if (!nd || !nt) return [400, { error: 'bad', message: 'Wpisz treść i wybierz dzień.' }];
+        if (db().notes.length >= NOTES_MAX) return [400, { error: 'full', message: 'Za dużo wpisów – usuń stare.' }];
+        var note = { id: newId(), date: nd, title: nt, created: now() };
+        db().notes.push(note); bump();
+        return [200, { ok: true, item: { id: note.id, date: nd, title: nt } }];
+      }
+      if ((m = /^\/api\/notes\/(\d+)\/delete$/.exec(p))) {
+        var before = db().notes.length, nid = +m[1];
+        db().notes = db().notes.filter(function (n) { return n.id !== nid; });
+        if (db().notes.length === before) return [404, { error: 'not found' }];
+        bump(); return [200, { ok: true }];
+      }
+      if (p === '/api/memos') {
+        var mt = cleanNote(body.text, MEMO_LEN);
+        if (!mt) return [400, { error: 'bad', message: 'Wpisz treść notatki.' }];
+        if (db().memos.length >= MEMOS_MAX) return [400, { error: 'full', message: 'Za dużo notatek – usuń stare.' }];
+        var memo = { id: newId(), text: mt, tag: memoTag(body.tag), done: false, created: now(), updated: now() };
+        db().memos.push(memo); bump();
+        return [200, { ok: true, item: memoOut(memo) }];
+      }
+      if ((m = /^\/api\/memos\/(\d+)\/delete$/.exec(p))) {
+        var di = findMemo(+m[1]);
+        if (di < 0) return [404, { error: 'not found' }];
+        db().memos.splice(di, 1); bump();
+        return [200, { ok: true }];
+      }
+      if ((m = /^\/api\/memos\/(\d+)$/.exec(p))) {
+        var ei = findMemo(+m[1]);
+        if (ei < 0) return [404, { error: 'not found' }];
+        var mm = db().memos[ei];
+        if (body.text !== undefined) {
+          var et = cleanNote(body.text, MEMO_LEN);
+          if (!et) return [400, { error: 'bad', message: 'Wpisz treść notatki.' }];
+          mm.text = et;
+        }
+        if (body.tag !== undefined) mm.tag = memoTag(body.tag);
+        if (body.done !== undefined) mm.done = !!body.done;
+        mm.updated = now(); bump();
+        return [200, { ok: true, item: memoOut(mm) }];
+      }
       if ((m = /^\/api\/home\/(\d+)$/.exec(p))) return apiHome(+m[1]);
       // logowanie / urządzenia – w aplikacji nie ma kont
       if (/^\/api\/(auth|logout|devices)/.test(p)) return [200, { ok: true, token: 'local', email: '' }];
