@@ -65,7 +65,8 @@
       '<p>PIN: <b class="rm-pin">' + esc(st.pin) + '</b></p>' +
       '<div id="rm-qr"></div>' +
       '<p class="hint">Albo zeskanuj kod drugim telefonem/tabletem – otworzy ustawienia od razu z PIN-em. ' +
-      'Komputer musi być w tej samej sieci Wi-Fi. Połączenie nie jest szyfrowane – używaj tylko w domowej sieci.</p>' +
+      'Komputer musi być w tej samej sieci Wi-Fi. Połączenie nie jest szyfrowane – używaj tylko w domowej sieci. ' +
+      'Komputer nie może się połączyć („zbyt wiele czasu”)? Wyłącz VPN na telefonie (np. WireGuard) albo wyklucz w nim aplikację Kalendarz.</p>' +
       '<button type="button" class="kal-btn" id="rm-newpin">🔑 Nowy PIN</button>';
     $('rm-newpin').onclick = function () { nat('newPin').then(render, fail); };
     qrSvg(link, function (svg) { if ($('rm-qr')) $('rm-qr').innerHTML = svg; });
