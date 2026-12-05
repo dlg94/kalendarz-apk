@@ -73,3 +73,9 @@ html.frame-on #buttons { display: none !important; }
   font-size: 14px; cursor: pointer; }
 .fr-day.on { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
 #frame-box h3.sub { margin: 14px 0 6px; font-size: 14px; color: #bbb; font-weight: 500; }
+
+/* Wersja aplikacji / nowa wersja na GitHubie (aktualizacje.js) */
+#upd-box .upd-new { background: #13233a; border-left: 3px solid #4a78c0; padding: 10px 12px; border-radius: 6px; margin: 6px 0 10px; color: #dde; }
+#upd-box .upd-row { margin: 8px 0 4px; }
+#upd-box .upd-row .kal-btn { text-decoration: none; display: inline-block; }
+#upd-line { color: #7fb0ff; margin-left: 2vmin; }

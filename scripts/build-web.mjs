@@ -138,6 +138,8 @@ for (const f of readdirSync(OUT)) {
     else html = html.replace('</body>', local + '\n</body>');
     // „Wspieraj” = okno z kodem QR + dymek na kiosku raz na 1–2 miesiące
     html = html.replace('</body>', '<script src="support.js"></script>\n</body>');
+    // numer wersji i powiadomienie o nowej wersji na GitHubie
+    html = html.replace('</body>', '<script src="wersja.js"></script>\n<script src="aktualizacje.js"></script>\n</body>');
     html = apkTexts(f, html);
     writeFileSync(p, html);
   } else if (f.endsWith('.js') && !APK_JS.has(f)) {
@@ -147,6 +149,11 @@ for (const f of readdirSync(OUT)) {
     writeFileSync(p, js);
   }
 }
+
+// numer wersji aplikacji (GitHub Actions: APP_VERSION_NAME; wydanie = tag v…, inaczej kompilacja testowa)
+const VERSION = process.env.APP_VERSION_NAME || 'lokalna';
+const RELEASE = (process.env.GITHUB_REF || '').startsWith('refs/tags/v');
+writeFileSync(join(OUT, 'wersja.js'), 'window.KAL_APP = ' + JSON.stringify({ version: VERSION, dev: !RELEASE }) + ';\n');
 
 // kod QR do strony wsparcia – generowany przy budowaniu, w aplikacji pokazuje się bez internetu
 writeFileSync(join(OUT, 'wspieraj-qr.svg'),
