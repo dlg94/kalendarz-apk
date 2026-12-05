@@ -189,7 +189,8 @@ public class KalRtspPlugin extends Plugin {
         });
         RtspMediaSource src = new RtspMediaSource.Factory()
             .setForceUseRtpTcp(true)   // przez TCP – pewniejsze w Wi-Fi niż UDP
-            .setTimeoutMs(8000)
+            .setSocketFactory(RtspSdpFix.factory(c.url))  // poprawki dla tanich kamer (SDP bez SPS/PPS itp.)
+            .setTimeoutMs(15000)
             .createMediaSource(MediaItem.fromUri(Uri.parse(c.url)));
         p.setMediaSource(src);
         p.setPlayWhenReady(true);
