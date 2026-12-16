@@ -19,3 +19,6 @@
 - `apk/tuya.js`: id sekcji zmienione na `tuya-old-box` (strona ma `tuya-box`), widoczna tylko przy połączonym starym koncie.
 - `scripts/build-web.mjs`: `ustawienia-tuya.js` znów w aplikacji, `goscie.js` i blok „Dostęp dla gości” usunięte; teksty.
 - Teksty: `apk/zmiany.html`, `apk/polityka.html` (punkt Tuya), `teksty/pomoc/problemy.html`.
+
+## Wydanie
+- 2026-12-16 05:45: wydano v1.0.4 (tag) – Kalendarz.apk dla wszystkich. Cofnięcie: nie kasować tagu, wydać v1.0.5 z cofniętym kodem.
