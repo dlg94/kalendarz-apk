@@ -18,3 +18,7 @@
   `manual` w grafiku, ustawienie `names_under_date`), `apk/zmiany.html`, `scripts/build-web.mjs`
   (SKIP: m.*, goscie.js, ustawienia-tuya.js, admin-mail.js, ikony PWA; usuwanie sekcji `<section id="tuya-box">` ze strony
   – inaczej `apk/tuya.js` nie dodaje swojej sekcji, bo szuka tego samego id; kafelek `mobile` z `need: false`).
+
+## 2026-12-16 05:35 – bez „📱 Na telefon” w ustawieniach
+- Daniel zauważył w ustawieniach (lista kafelków) „Na telefon (kod QR do wersji mobilnej)” – w aplikacji niepotrzebne, usunięte.
+- Cofnięcie: w `scripts/build-web.mjs` (REP dla `ustawienia-apps.js`) usuń podmianę z `['mobile', '📱 Na telefon…']`.

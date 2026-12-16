@@ -87,6 +87,8 @@ const REP = {
     ["$('tuya-qr').innerHTML = d.svg;  // SVG z serwera (segno)", "$('tuya-qr').innerHTML = d.svg;  // SVG z telefonu (qrcode.js)"],
   ],
   'ustawienia-apps.js': [
+    // kafelek „Na telefon” (logowanie QR na konto) – w aplikacji go nie ma, więc i przełącznika w ustawieniach
+    [", ['mobile', '📱 Na telefon (kod QR do wersji mobilnej)']];", "];"],
     ['  function directBadge(url) {',
       "  function directBadge(url) { return document.createTextNode('');  // APK: telefon gra każdą stację sam\n"],
     // podgląd w ustawieniach: http/https, a dla kamer RTSP natywny odtwarzacz (apk/rtsp.js + KalRtspPlugin.java)
