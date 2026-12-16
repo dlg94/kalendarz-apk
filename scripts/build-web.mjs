@@ -12,7 +12,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = join(ROOT, 'web');
 const APK = join(ROOT, 'apk');
 const OUT = join(ROOT, 'www');
-const SKIP = new Set(['sw.js', 'admin.html', 'admin.js', 'admin.css', 'manifest.webmanifest']);
+const SKIP = new Set(['sw.js', 'admin.html', 'admin.js', 'admin.css', 'admin-mail.js', 'manifest.webmanifest',
+  // wersja na telefon (/m), linki dla gości i Smart Life przez serwer – w aplikacji ich nie ma (APK działa bez serwera;
+  // sceny Tuya ma własne: apk/tuya.js)
+  'm.html', 'm.js', 'm.css', 'm.webmanifest', 'goscie.js', 'ustawienia-tuya.js',
+  'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']);
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -84,6 +88,8 @@ const REP = {
     ["'Adres podglądu (https)'", "'Adres podglądu (http, https albo rtsp://)'"],
   ],
   'apps.js': [
+    // kafelek „📱 Na telefon” loguje telefon na konto na serwerze – w aplikacji nie ma kont
+    ["{ id: 'mobile', icon: '📱', name: 'Na telefon' },", "{ id: 'mobile', icon: '📱', name: 'Na telefon', need: function () { return false; } },"],
     // kafelek / karta kamery na kiosku
     [String.raw`  function camMedia(c) {
     var m;
@@ -128,7 +134,10 @@ for (const f of readdirSync(OUT)) {
   const p = join(OUT, f);
   if (f.endsWith('.html')) {
     let html = fixLinks(readFileSync(p, 'utf8'));
-    html = html.replace(/\s*<script src="ramka\.js"><\/script>/g, '');  // ramka z wersji web – w APK własna (apk/ramka.js, wstawiana niżej)
+    html = html.replace(/\s*<script src="ramka\.js"><\/script>/g, '');
+    // Smart Life z serwera (sekcja w ustawieniach, linki gości) – w APK własne sceny Tuya (apk/tuya.js używa id tuya-box)
+    html = html.replace(/\s*<script src="(goscie|ustawienia-tuya)\.js"><\/script>/g, '');
+    html = html.replace(/\s*<section id="tuya-box"[\s\S]*?<\/section>/, '');  // ramka z wersji web – w APK własna (apk/ramka.js, wstawiana niżej)
     html = html.replace(/\s*<link rel="manifest"[^>]*>/, '');
     html = html.replace('</head>', '<link rel="stylesheet" href="apk.css">\n</head>');
     // „serwer w telefonie” zaraz po auth.js (podmienia KalAuth.api); strony bez auth.js – na końcu.

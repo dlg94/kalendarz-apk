@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1b1f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kalendarz">
+<title>Kalendarz – telefon</title>
+<link rel="manifest" href="/m.webmanifest">
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/m.css">
+</head>
+<body>
+<div id="app">
+  <header id="mtop"><h1 id="mtitle">Kalendarz</h1><span id="msync"></span></header>
+  <main id="mview"><p class="m-load">Ładowanie…</p></main>
+  <nav id="mnav" class="hidden">
+    <button type="button" data-tab="dzis"><span>🏠</span>Dziś</button>
+    <button type="button" data-tab="kal"><span>📅</span>Kalendarz</button>
+    <button type="button" data-tab="notatki"><span>🗒</span>Notatki</button>
+    <button type="button" data-tab="grafik"><span>🗓</span>Grafik</button>
+    <button type="button" data-tab="wiecej"><span>☰</span>Więcej</button>
+  </nav>
+</div>
+<script src="/static/auth.js"></script>
+<script src="/static/imieniny.js"></script>
+<script src="/static/goscie.js"></script>
+<script src="/static/m.js"></script>
+</body>
+</html>

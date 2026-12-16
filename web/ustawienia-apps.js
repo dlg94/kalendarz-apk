@@ -22,7 +22,8 @@ var KalSetApps = (function () {
 
   var A = null, dirty = false;
   var TILES = [['timer', '⏱ Minutnik'], ['alarm', '⏰ Budzik'], ['radio', '📻 Radio'], ['shift', '🗓 Grafik'],
-    ['events', '📅 Kalendarz (wydarzenia, święta)'], ['memo', '🗒 Notatki'], ['home', '🏠 Dom (Smart Home)'], ['weather', '🌡 Pogoda godzinowa']];
+    ['events', '📅 Kalendarz (wydarzenia, święta)'], ['memo', '🗒 Notatki'], ['home', '🏠 Dom (Smart Home)'], ['weather', '🌡 Pogoda godzinowa'],
+    ['bars', '📌 Powiadomienia (odpinanie pasków z ekranu głównego)'], ['mobile', '📱 Na telefon (kod QR do wersji mobilnej)']];
   var DAYS = [[1, 'pn'], [2, 'wt'], [3, 'śr'], [4, 'cz'], [5, 'pt'], [6, 'sb'], [0, 'nd']];
   function changed() { dirty = true; var i = $('save-info'); if (i) i.innerHTML = 'Niezapisane zmiany'; }
 
@@ -35,7 +36,25 @@ var KalSetApps = (function () {
   }
 
   // ---------- kafelki ----------
+  // „🎵” w „Zaawansowane” – po kilku dotknięciach pokazuje włącznik kafelka „Muzyka” (gdy włączony – widać go od razu)
+  var musicTaps = 0;
+  function renderMusic() {
+    var row = $('ap-music-row'), cb = $('ap-music'), egg = $('ap-music-egg');
+    if (!row || !cb) return;
+    cb.checked = A.music === true;
+    if (A.music === true) row.className = 'check';
+    cb.onchange = function () { A.music = cb.checked; changed(); };
+    if (egg) egg.onclick = function () {
+      if (++musicTaps >= 5) { row.className = 'check'; musicTaps = 0; }
+    };
+  }
   function renderTiles() {
+    renderMusic();
+    var bb = $('ap-bars-badge');
+    if (bb) {
+      bb.value = A.bars_badge === undefined ? 'clock' : A.bars_badge;
+      bb.onchange = function () { A.bars_badge = bb.value; changed(); };
+    }
     var box = $('ap-tiles'); box.innerHTML = '';
     for (var i = 0; i < TILES.length; i++) (function (t) {
       if (t[0] === 'radio' || t[0] === 'home' || t[0] === 'camera') return;  // osobne sekcje
@@ -297,6 +316,9 @@ var KalSetApps = (function () {
       card.appendChild(r1); card.appendChild(ls); card.appendChild(lc);
       card.appendChild(button('Preset: 4 dni', function () { cy.value = PRESETS.p4.join(', '); upd(); changed(); }, 'mini'));
       card.appendChild(button('Preset: 21 dni', function () { cy.value = PRESETS.p21.join(', '); upd(); changed(); }, 'mini'));
+      card.appendChild(button(paintLabel(p), function () {
+        upd(); openPaint(function () { return A.shift.more[idx]; }, shName(p) || 'Osoba ' + (idx + 2));
+      }, 'mini'));
       card.appendChild(button('Usuń osobę', function () { A.shift.more.splice(idx, 1); changed(); renderMore(); }, 'kal-link'));
       card.appendChild(pv);
       upd();
@@ -310,28 +332,298 @@ var KalSetApps = (function () {
   };
   function readShift() {
     A.shift = { start: $('ap-sh-start').value, cycle: parseCycle($('ap-sh-cycle').value), main: $('ap-sh-main').checked,
-      days: +$('ap-sh-days').value || 2, icon: $('ap-sh-icon').value, name: $('ap-sh-name').value, more: A.shift.more || [] };
+      days: +$('ap-sh-days').value || 2, icon: $('ap-sh-icon').value, name: $('ap-sh-name').value,
+      manual: A.shift.manual || {}, more: A.shift.more || [] };
     $('ap-sh-days').disabled = !A.shift.main;
   }
   function preview() {
     var out = $('ap-sh-preview'); out.innerHTML = '';
     out.appendChild(el('span', {}, previewText(A.shift)));
+    var b = $('ap-sh-paint');
+    if (b) b.innerHTML = paintLabel(A.shift);
   }
+  function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function manCount(p) { var n = 0; for (var k in p.manual || {}) if (p.manual.hasOwnProperty(k)) n++; return n; }
+  function paintLabel(p) { var n = manCount(p); return '✏️ Zaznacz dni w kalendarzu' + (n ? ' (ręcznie: ' + n + ')' : ''); }
+  // zmiana danego dnia: ręcznie zaznaczony dzień ma pierwszeństwo, potem cykl; '' = brak grafiku
+  function cycleAt(p, d) {
+    if (!p.start || !p.cycle || !p.cycle.length) return '';
+    var s = p.start.split('-');
+    var diff = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(+s[0], s[1] - 1, +s[2])) / 864e5);
+    return diff < 0 ? '' : (p.cycle[diff % p.cycle.length] || 'wolne');
+  }
+  function shiftAt(p, d) { var m = p.manual && p.manual[ymd(d)]; return m || cycleAt(p, d); }
   function previewText(sh) {
-    if (!sh.start || !sh.cycle || !sh.cycle.length) return 'Wpisz datę startu i cykl.';
-    var p = sh.start.split('-'), now = new Date(), names = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'];
+    if (!(sh.start && sh.cycle && sh.cycle.length) && !manCount(sh)) return 'Wpisz datę startu i cykl albo zaznacz dni w kalendarzu.';
+    var now = new Date(), names = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'];
     var parts = [];
     for (var i = 0; i < 14; i++) {
       var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-      var diff = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(+p[0], p[1] - 1, +p[2])) / 864e5);
-      var v = diff < 0 ? '–' : (sh.cycle[diff % sh.cycle.length] || 'wolne');
+      var v = shiftAt(sh, d) || '–';
       parts.push(names[d.getDay()] + ' ' + d.getDate() + '.' + pad(d.getMonth() + 1) + ': ' + v);
     }
     return 'Najbliższe dni: ' + parts.join(' · ');
   }
+
+  // ---------- grafik: ręczne zaznaczanie dni („pędzel”) i wklejanie listy ----------
+  // Dni zaznaczone ręcznie (p.manual = {"RRRR-MM-DD": "zmiana"}) zastępują cykl; gumka przywraca dzień z cyklu.
+  var SH_COLORS = ['#2f6fd6', '#2e9e4f', '#b3412e', '#8e44ad', '#c27c0e', '#16a085', '#d35400', '#c2185b', '#5d4037', '#00838f', '#6a8f1f', '#3949ab', '#ad1457', '#7f8c8d'];
+  var MONTHS = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień',
+    'Październik', 'Listopad', 'Grudzień'];
+  function isFree(l) { return /^wolne$/i.test(l || ''); }
+  function shLabels(p) {  // ta sama kolejność (a więc i kolory) co w kiosku: cykl, potem ręczne dni wg daty
+    var seen = [], cyc = p.cycle || [], man = p.manual || {}, mk = [], i;
+    for (i = 0; i < cyc.length; i++) if (cyc[i] && !isFree(cyc[i]) && seen.indexOf(cyc[i]) < 0) seen.push(cyc[i]);
+    for (var d in man) if (man.hasOwnProperty(d)) mk.push(d);
+    mk.sort();
+    for (i = 0; i < mk.length; i++) if (!isFree(man[mk[i]]) && seen.indexOf(man[mk[i]]) < 0) seen.push(man[mk[i]]);
+    return seen;
+  }
+  function shColor(labs, l) { var k = labs.indexOf(l); return isFree(l) || !l || k < 0 ? '' : SH_COLORS[k % SH_COLORS.length]; }
+
+  var PAINT = null;  // otwarty edytor: { get, title, brush, month, undo, extra }
+  function openPaint(get, title) {
+    var now = new Date();
+    PAINT = { get: get, title: title, brush: null, month: new Date(now.getFullYear(), now.getMonth(), 1), undo: [], extra: [] };
+    var p = get();
+    if (!p.manual) p.manual = {};
+    var labs = shLabels(p);
+    PAINT.brush = labs.length ? labs[0] : 'wolne';
+    var ov = el('div', { 'class': 'sp-ov', id: 'sp-ov' });
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+    paintRender();
+  }
+  function closePaint() {
+    var ov = $('sp-ov');
+    if (ov) ov.parentNode.removeChild(ov);
+    document.body.style.overflow = '';
+    PAINT = null;
+    preview(); renderMore();
+  }
+  function paintSnap() {
+    var p = PAINT.get();
+    PAINT.undo.push(JSON.stringify(p.manual || {}));
+    if (PAINT.undo.length > 50) PAINT.undo.shift();
+  }
+  function paintRender() {
+    var ov = $('sp-ov'), p = PAINT.get();
+    ov.innerHTML = '';
+    var box = el('div', { 'class': 'sp-box' });
+    ov.appendChild(box);
+    var top = el('div', { 'class': 'sp-top' });
+    top.appendChild(el('b', {}, '🗓 ' + PAINT.title));
+    top.appendChild(button('Gotowe', closePaint, 'mini'));
+    box.appendChild(top);
+    box.appendChild(el('p', { 'class': 'hint' }, 'Wybierz zmianę, potem dotykaj dni w kalendarzu (możesz przeciągać palcem po kilku dniach). ' +
+      'Ponowne dotknięcie tą samą zmianą usuwa zaznaczenie. Zaznaczone dni zastępują cykl; „Gumka” przywraca dzień z cyklu.'));
+
+    // paleta
+    var labs = shLabels(p), pal = el('div', { 'class': 'sp-pal' }), opts = labs.slice(), i;
+    for (i = 0; i < PAINT.extra.length; i++) if (opts.indexOf(PAINT.extra[i]) < 0) opts.push(PAINT.extra[i]);
+    if (PAINT.brush && PAINT.brush !== '\u0000' && !isFree(PAINT.brush) && opts.indexOf(PAINT.brush) < 0) opts.push(PAINT.brush);
+    opts.push('wolne');
+    var all = opts.slice(0, opts.length - 1);  // nowe zmiany (jeszcze nie w grafiku) dostają kolejne wolne kolory
+    for (i = 0; i < opts.length; i++) (function (l) {
+      var b = button(l, function () { PAINT.brush = l; paintRender(); }, 'sp-chip' + (PAINT.brush === l ? ' on' : ''));
+      var c = shColor(all, l);
+      if (c) { b.style.background = c; b.style.color = '#fff'; }
+      pal.appendChild(b);
+    })(opts[i]);
+    pal.appendChild(button('+ inna zmiana', function () {
+      var v = window.prompt('Nazwa zmiany (do 30 znaków), np. „12h dzień”, „urlop”, „L4”:', '');
+      v = (v || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').replace(/^ | $/g, '').slice(0, 30);
+      if (!v) return;
+      if (PAINT.extra.indexOf(v) < 0) PAINT.extra.push(v);
+      PAINT.brush = v; paintRender();
+    }, 'sp-chip'));
+    pal.appendChild(button('🧽 Gumka', function () { PAINT.brush = '\u0000'; paintRender(); }, 'sp-chip' + (PAINT.brush === '\u0000' ? ' on' : '')));
+    box.appendChild(pal);
+
+    // miesiąc
+    var m = PAINT.month, nav = el('div', { 'class': 'sp-nav' });
+    nav.appendChild(button('◀', function () { PAINT.month = new Date(m.getFullYear(), m.getMonth() - 1, 1); paintRender(); }, 'mini'));
+    nav.appendChild(el('span', { 'class': 'sp-month' }, MONTHS[m.getMonth()] + ' ' + m.getFullYear()));
+    nav.appendChild(button('▶', function () { PAINT.month = new Date(m.getFullYear(), m.getMonth() + 1, 1); paintRender(); }, 'mini'));
+    var now = new Date();
+    if (m.getFullYear() !== now.getFullYear() || m.getMonth() !== now.getMonth())
+      nav.appendChild(button('Dziś', function () { PAINT.month = new Date(now.getFullYear(), now.getMonth(), 1); paintRender(); }, 'mini'));
+    box.appendChild(nav);
+    var grid = el('div', { 'class': 'sp-grid', id: 'sp-grid' });
+    box.appendChild(grid);
+    var sum = el('p', { 'class': 'hint', id: 'sp-sum' });
+    box.appendChild(sum);
+    paintGrid();
+    paintBind(grid);
+
+    var act = el('div', { 'class': 'sp-act' });
+    act.appendChild(button('↶ Cofnij', function () {
+      if (!PAINT.undo.length) return;
+      PAINT.get().manual = JSON.parse(PAINT.undo.pop()); changed(); paintRender();
+    }, 'mini'));
+    act.appendChild(button('Wyczyść ten miesiąc', function () {
+      var pp = PAINT.get(), pre = ymd(m).slice(0, 8), n = 0, k;
+      for (k in pp.manual) if (pp.manual.hasOwnProperty(k) && k.slice(0, 8) === pre) n++;
+      if (!n) return;
+      paintSnap();
+      for (k in pp.manual) if (pp.manual.hasOwnProperty(k) && k.slice(0, 8) === pre) delete pp.manual[k];
+      changed(); paintRender();
+    }, 'mini'));
+    act.appendChild(button('Wyczyść wszystkie zaznaczone', function () {
+      if (!manCount(PAINT.get()) || !confirm('Usunąć wszystkie ręcznie zaznaczone dni? Zostanie sam cykl.')) return;
+      paintSnap(); PAINT.get().manual = {}; changed(); paintRender();
+    }, 'mini'));
+    box.appendChild(act);
+
+    // wklejanie listy
+    var det = el('details', { 'class': 'sp-paste' });
+    if (PAINT.msg) det.open = true;
+    det.appendChild(el('summary', {}, '📋 Wklej grafik jako listę'));
+    det.appendChild(el('p', { 'class': 'hint' }, 'Jeden wiersz = data (albo zakres dat) i zmiana, np. „08.01.2027 noc”, „12.01–16.01 1zm”, ' +
+      '„urlop: 20.01, 21.01, 22.01”. Rok można pominąć. Grafik ze zdjęcia lub PDF: poproś ChatGPT, Gemini albo Claude: ' +
+      '„Wypisz z tego grafiku moje dni pracy, po jednym w wierszu: DD.MM.RRRR zmiana. Bez komentarzy.”'));
+    var ta = el('textarea', { rows: '5', placeholder: '08.01.2027 noc\n12.01–16.01 1zm\nurlop: 20.01, 21.01' });
+    det.appendChild(ta);
+    var res = el('p', { 'class': 'hint' }, PAINT.msg || '');
+    det.appendChild(button('Wczytaj', function () {
+      var r = parseShiftList(ta.value), pp = PAINT.get(), first = '';
+      if (!r.days.length) { res.innerHTML = ''; res.appendChild(document.createTextNode('Nie znaleziono dat. Przykład wiersza: „08.01.2027 noc”.')); return; }
+      paintSnap();
+      for (var j = 0; j < r.days.length; j++) { pp.manual[r.days[j][0]] = r.days[j][1]; if (!first || r.days[j][0] < first) first = r.days[j][0]; }
+      changed();
+      var f = first.split('-');
+      PAINT.month = new Date(+f[0], f[1] - 1, 1);
+      PAINT.msg = 'Wczytano ' + r.days.length + ' dni (od ' + f[2] + '.' + f[1] + '.' + f[0] + ') – sprawdź je w kalendarzu powyżej.' +
+        (r.bad.length ? ' Pominięte wiersze (' + r.bad.length + '): ' + r.bad.slice(0, 5).join(' | ') : '');
+      paintRender();
+    }, 'mini'));
+    det.appendChild(res);
+    box.appendChild(det);
+  }
+  function paintGrid() {
+    var grid = $('sp-grid'), p = PAINT.get(), m = PAINT.month, labs = shLabels(p), today = ymd(new Date());
+    grid.innerHTML = '';
+    var hd = ['pn', 'wt', 'śr', 'cz', 'pt', 'sb', 'nd'], i;
+    for (i = 0; i < 7; i++) grid.appendChild(el('div', { 'class': 'sp-hd' }, hd[i]));
+    var lead = (m.getDay() + 6) % 7;
+    for (i = 0; i < lead; i++) grid.appendChild(el('div', { 'class': 'sp-cell sp-empty' }));
+    var days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), cnt = {}, order = [];
+    for (var d = 1; d <= days; d++) {
+      var date = new Date(m.getFullYear(), m.getMonth(), d), key = ymd(date);
+      var man = p.manual && p.manual[key], lab = man || cycleAt(p, date), c = shColor(labs, lab);
+      var cell = el('div', { 'class': 'sp-cell' + (man ? ' sp-man' : '') + (key === today ? ' sp-today' : ''), 'data-d': key });
+      cell.appendChild(el('div', { 'class': 'sp-day' }, d));
+      var tag = el('div', { 'class': 'sp-lab' + (c ? '' : ' sp-off') }, lab || '');
+      if (c) tag.style.background = c;
+      cell.appendChild(tag);
+      grid.appendChild(cell);
+      if (lab) { if (!cnt[lab]) { cnt[lab] = 0; order.push(lab); } cnt[lab]++; }
+    }
+    var parts = [];
+    for (i = 0; i < order.length; i++) parts.push(order[i] + ': ' + cnt[order[i]]);
+    var sum = $('sp-sum');
+    sum.innerHTML = '';
+    sum.appendChild(document.createTextNode((parts.length ? 'W tym miesiącu – ' + parts.join(' · ') : 'Brak zmian w tym miesiącu.') +
+      ' Dni z obwódką = zaznaczone ręcznie (ręcznie: ' + manCount(p) + ').'));
+  }
+  function paintBind(grid) {
+    var drag = null;  // { mode: 'set' | 'del', done: {} }
+    function cellAt(x, y) {
+      var t = document.elementFromPoint(x, y);
+      while (t && t !== grid) { if (t.getAttribute && t.getAttribute('data-d')) return t.getAttribute('data-d'); t = t.parentNode; }
+      return '';
+    }
+    function apply(key) {
+      if (!key || drag.done[key]) return;
+      drag.done[key] = 1;
+      var p = PAINT.get();
+      if (drag.mode === 'del') delete p.manual[key]; else p.manual[key] = PAINT.brush;
+      changed(); paintGrid();
+    }
+    function start(x, y) {
+      var key = cellAt(x, y);
+      if (!key) return false;
+      var p = PAINT.get(), erase = PAINT.brush === '\u0000';
+      paintSnap();
+      drag = { mode: erase || p.manual[key] === PAINT.brush ? 'del' : 'set', done: {} };
+      apply(key);
+      return true;
+    }
+    function move(x, y) { if (drag) apply(cellAt(x, y)); }
+    function end() {
+      if (!drag) return;
+      var newLab = drag.mode === 'set' && PAINT.extra.indexOf(PAINT.brush) >= 0;
+      drag = null;
+      if (newLab) paintRender();  // nowa zmiana trafiła do grafiku – odśwież kolory palety
+    }
+    if (window.PointerEvent) {
+      grid.addEventListener('pointerdown', function (e) {
+        if (start(e.clientX, e.clientY)) { e.preventDefault(); try { grid.setPointerCapture(e.pointerId); } catch (x) {} }
+      });
+      grid.addEventListener('pointermove', function (e) { move(e.clientX, e.clientY); });
+      grid.addEventListener('pointerup', end);
+      grid.addEventListener('pointercancel', end);
+    } else {
+      grid.addEventListener('touchstart', function (e) { var t = e.touches[0]; if (start(t.clientX, t.clientY)) e.preventDefault(); });
+      grid.addEventListener('touchmove', function (e) { var t = e.touches[0]; move(t.clientX, t.clientY); e.preventDefault(); });
+      grid.addEventListener('touchend', end);
+      grid.addEventListener('mousedown', function (e) { if (start(e.clientX, e.clientY)) e.preventDefault(); });
+      grid.addEventListener('mousemove', function (e) { move(e.clientX, e.clientY); });
+      document.addEventListener('mouseup', end);
+    }
+  }
+  // „08.01.2027 noc”, „12.01–16.01 1zm”, „urlop: 20.01, 21.01”, „2027-01-08 noc” -> [[RRRR-MM-DD, zmiana], …]
+  function parseShiftList(text) {
+    var out = [], bad = [], lines = String(text || '').split(/\r?\n/), now = new Date();
+    var lo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 60);
+    var DRX = /(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[.\/](\d{1,2})(?:[.\/](\d{2,4}))?\.?/g;
+    var WD = /^(pn|pon|poniedziałek|wt|wto|wtorek|śr|sr|środa|sroda|cz|czw|czwartek|pt|pią|pia|piątek|piatek|sb|sob|sobota|nd|ndz|nie|niedz|niedziela)\b\.?\s*/i;
+    function mk(y, mo, d, yearGiven) {
+      var dt = new Date(y, mo - 1, d);
+      if (dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+      if (!yearGiven && dt < lo) dt = new Date(y + 1, mo - 1, d);  // bez roku: najbliższy taki dzień
+      return dt;
+    }
+    for (var i = 0; i < lines.length && i < 3000; i++) {
+      var line = lines[i].replace(/^[\s\-*•]+/, '').replace(/\s+$/, '');
+      if (!line) continue;
+      var dates = [], m, prevEnd = -1, rangeFrom = null, rest = line;
+      DRX.lastIndex = 0;
+      while ((m = DRX.exec(line))) {
+        var dt, given;
+        if (m[1]) { given = true; dt = mk(+m[1], +m[2], +m[3], true); }
+        else {
+          var y = m[6] ? +m[6] : now.getFullYear();
+          if (m[6] && m[6].length === 2) y += 2000;
+          given = !!m[6]; dt = mk(y, +m[5], +m[4], given);
+        }
+        if (!dt) continue;
+        var between = prevEnd >= 0 ? line.slice(prevEnd, m.index) : '';
+        if (rangeFrom && /^\s*(-|–|—|do)\s*$/.test(between)) {  // zakres „od – do”
+          var from = rangeFrom;
+          if (!given && dt < from) dt = new Date(dt.getFullYear() + 1, dt.getMonth(), dt.getDate());
+          for (var k = 1, x = new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1); x <= dt && k <= 62;
+               k++, x = new Date(x.getFullYear(), x.getMonth(), x.getDate() + 1)) dates.push(x);
+          rangeFrom = null;
+        } else { dates.push(dt); rangeFrom = dt; }
+        prevEnd = m.index + m[0].length;
+        rest = rest.replace(m[0], ' ');
+      }
+      var lab = rest.replace(/(\s|^)(-|–|—|do)(\s|$)/g, ' ').replace(/[,;:|]+/g, ' ').replace(/\s+/g, ' ').replace(/^ | $/g, '');
+      lab = lab.replace(WD, '').replace(/[<>]/g, '').slice(0, 30);
+      if (/^(w|x|-|–)$/i.test(lab)) lab = 'wolne';
+      if (!dates.length || !lab) { bad.push(line.slice(0, 40)); continue; }
+      for (k = 0; k < dates.length; k++) out.push([ymd(dates[k]), lab]);
+    }
+    return { days: out, bad: bad };
+  }
   $('ap-sh-icon').oninput = $('ap-sh-name').oninput = $('ap-sh-start').onchange = $('ap-sh-cycle').oninput = $('ap-sh-main').onchange = $('ap-sh-days').onchange = function () { readShift(); preview(); changed(); };
   $('ap-sh-p4').onclick = function () { $('ap-sh-cycle').value = PRESETS.p4.join(', '); readShift(); preview(); changed(); };
   $('ap-sh-p21').onclick = function () { $('ap-sh-cycle').value = PRESETS.p21.join(', '); readShift(); preview(); changed(); };
+  function shName(p) { return ((p.icon || '') + ' ' + (p.name || '')).replace(/^ +| +$/g, ''); }
+  if ($('ap-sh-paint')) $('ap-sh-paint').onclick = function () {
+    readShift(); openPaint(function () { return A.shift; }, shName(A.shift) || 'Mój grafik');
+  };
 
   // ---------- Smart Home ----------
   function renderHome() {

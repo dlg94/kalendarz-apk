@@ -150,6 +150,27 @@
     });
   }
 
+  // Imiona pod „N. dzień roku” (ustawienie) – zawsze w jednej linii: czcionka zmniejszana do szerokości kolumny z datą
+  function renderDayNames(today) {
+    var box = $('dayinfo-names'), n = disp('names_under_date') ? names(today) : '';
+    box.className = n ? '' : 'hidden';
+    $('dayinfo-names-t').innerHTML = escapeHtml(n);
+    fitDayNames();
+  }
+  function fitDayNames() {
+    var box = $('dayinfo-names'), t = $('dayinfo-names-t');
+    if (!box || box.className === 'hidden') return;
+    var W = window.innerWidth, H = window.innerHeight;  // jak #dayinfo: vmin × wielkość daty, tylko trochę większe
+    var fs = (H > W ? 5 : 4) * disp('date_size') / 100 * Math.min(W, H) / 100;
+    box.style.fontSize = fs + 'px';
+    var w = box.clientWidth, need = t.offsetWidth;
+    if (!w || !need || need <= w) return;
+    box.style.fontSize = Math.max(6, fs * (w - 1) / need) + 'px';
+    for (var i = 0; i < 5 && t.offsetWidth > box.clientWidth && fs > 6; i++) {  // zaokrąglenia czcionki – dociśnij
+      fs = parseFloat(box.style.fontSize) * 0.97; box.style.fontSize = fs + 'px';
+    }
+  }
+
   // ---------------- rysowanie dnia ----------------
   var lastDay = '';
   function renderDay(now) {
@@ -176,6 +197,7 @@
 
     $('names-today').innerHTML = names(today);
     $('names-tomorrow').innerHTML = names(addDays(today, 1));
+    renderDayNames(today);
     fitNames();
 
     var noon = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
@@ -287,7 +309,7 @@
   var DISPLAY_DEFAULTS = { clock_size: 100, date_size: 100, show_seconds: true, show_holiday: true, show_names: true,
     show_sun: true, show_garbage: true, show_notif: true, shift: 4, night_dim: false, night_from: 22, night_to: 6,
     night_level: 50, night_clock_only: false, sound: 'dingdong', sound_repeat: 2,
-    clock_weight: 200, show_weather: true, show_forecast: true, show_hourly: false, hourly_count: 0, hourly_step: 1, names_size: 100, cards_size: 100, notif_minutes: 60, warn_meteo: false, warn_hydro: false, warn_sound: true, quiet: false, quiet_from: 22, quiet_to: 7 };
+    clock_weight: 200, show_weather: true, show_forecast: true, show_hourly: false, hourly_count: 0, hourly_step: 1, names_size: 100, names_under_date: false, cards_size: 100, notif_minutes: 60, warn_meteo: false, warn_hydro: false, warn_sound: true, quiet: false, quiet_from: 22, quiet_to: 7 };
   function disp(key) {
     var d = data.display || {};
     return d[key] !== undefined ? d[key] : DISPLAY_DEFAULTS[key];
@@ -352,6 +374,7 @@
     return need !== was;
   }
   function fitNames() {
+    fitDayNames();  // szerokość kolumny z datą zależy też od temperatury obok – dopasuj przy każdym przeliczeniu
     if (fitRows() && !rowsBusy) {  // układ się zmienił – listy (prognoza, godziny) trzeba ułożyć od nowa
       rowsBusy = true;
       try { renderWeather(); } finally { rowsBusy = false; }

@@ -14,7 +14,7 @@
   <header>
     <a href="/" class="back">← Kalendarz</a>
     <h1>Polityka prywatności</h1>
-    <p class="hint">Wersja z dnia 2 grudnia 2026 r. · <a href="/regulamin">Regulamin</a></p>
+    <p class="hint">Wersja z dnia 14 grudnia 2026 r. · <a href="/regulamin">Regulamin</a></p>
   </header>
 
   <section>
@@ -44,6 +44,19 @@
         odhaczenie, data dodania) – przechowywane, aby były widoczne na wszystkich Twoich urządzeniach,
         do czasu ich usunięcia albo usunięcia konta.
         Cel: wyświetlanie kalendarza zgodnie z Twoimi ustawieniami. Podstawa: wykonanie umowy.</li>
+      <li><b>Smart Life / Tuya</b> (tylko jeśli połączysz konto w ustawieniach) – Twój kod użytkownika ze Smart Life,
+        dane dostępu wydane przez Tuya po zeskanowaniu kodu QR (tokeny dostępu, identyfikator połączenia, adres serwera Tuya),
+        nazwa konta Smart Life, którą podaje Tuya, oraz lista urządzeń i scen wybranych do kafelka „Dom”.
+        Dane dostępu przechowujemy <b>zaszyfrowane</b> (AES-256-GCM, klucz trzymany osobno od bazy danych). Nazwy i stan
+        urządzeń pobieramy z Tuya, gdy otwierasz kafelek, i trzymamy tylko w pamięci serwera przez około 20 sekund.
+        Nie zapisujemy Twojego hasła do Smart Life – kalendarz go nie zna.
+        Cel: wyświetlanie i sterowanie wybranymi urządzeniami. Podstawa: wykonanie umowy (na Twoje żądanie).</li>
+      <li><b>Linki dla gości</b> (jeśli je utworzysz) – nazwa linku, wybrane sceny, okres ważności, godziny, limit
+        i licznik użyć oraz data ostatniego użycia. Sam adres linku przechowujemy zaszyfrowany i jako skrót.
+        Osoba, która otwiera link gościa, nie podaje żadnych danych – w logach serwera zostaje tylko jej adres IP
+        i informacje o przeglądarce (jak niżej), a w pamięci serwera chwilowo liczba prób (ochrona przed nadużyciami).
+        Cel: udostępnienie wybranej sceny wskazanej przez Ciebie osobie. Podstawa: wykonanie umowy, a wobec gościa –
+        prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO).</li>
       <li><b>Dane techniczne</b> – adres IP, data i godzina żądania oraz informacje o przeglądarce w logach serwera,
         a także – tymczasowo, w pamięci serwera – liczba prób wysłania kodu i logowania.
         Cel: bezpieczeństwo i ochrona przed nadużyciami. Podstawa: prawnie uzasadniony interes administratora
@@ -64,6 +77,11 @@
       <li>Kod logowania – 10 minut, link logowania – 30 minut (oba jednorazowe).</li>
       <li>Wylogowane urządzenie – usuwane od razu.</li>
       <li>Liczniki prób logowania w pamięci serwera – do 1 godziny.</li>
+      <li>Połączenie ze Smart Life – do odłączenia w ustawieniach („Odłącz Smart Life”) albo usunięcia konta.
+        Przy odłączeniu usuwamy dane dostępu i wszystkie linki dla gości, a Tuya dostaje prośbę o unieważnienie dostępu.
+        Dostęp możesz też odebrać w aplikacji Smart Life.</li>
+      <li>Link dla gościa – do jego usunięcia (po upływie ważności przestaje działać, ale zostaje na liście, dopóki go nie usuniesz).</li>
+      <li>Zbiorcze liczniki użycia funkcji Smart Life (np. „15 przełączeń danego dnia”, bez danych o osobach) – 180 dni.</li>
       <li>Logi serwera – przez ograniczony czas potrzebny ze względów bezpieczeństwa.</li>
     </ul>
   </section>
@@ -87,9 +105,17 @@
         lub pobiera z nich wydarzenia (przez 15 minut trzymane tylko w pamięci serwera);</li>
       <li><b>adres powiadomień</b>, który sam podasz (np. ntfy.sh lub Twój panel kamer) – serwer pobiera
         z niego listę zdarzeń i przekazuje ją na Twój ekran.</li>
+      <li><b>Tuya</b> (tuya.com – operator chmury aplikacji Smart Life i Tuya Smart) – jeśli połączysz konto, serwer kalendarza
+        wysyła do chmury Tuya Twój kod użytkownika i dane dostępu, pobiera listę Twoich urządzeń i scen oraz przekazuje
+        polecenia (włącz/wyłącz, uruchom scenę) – także te wywołane z linku dla gościa. Twoje urządzenia i tak są
+        obsługiwane przez Tuya; Tuya przetwarza te dane na własnych zasadach (polityka prywatności Smart Life),
+        w centrum danych właściwym dla regionu Twojego konta. Kalendarz korzysta z tego samego, udostępnionego przez Tuya
+        mechanizmu logowania co Home Assistant – dlatego aplikacja Smart Life pokazuje przy zgodzie nazwę „Home Assistant”.
+        Serwis nie jest powiązany z projektem Home Assistant ani nie przekazuje mu żadnych danych.</li>
     </ul>
-    <p>Na stronie potwierdzenia „nadal używam” i na stronie „Wspieraj” (/wspieraj) wyświetlany jest baner z ofertami Allegro (linki partnerskie
-      Allegro Share) pobierany z serwera administratora (api-allegro.d4g.pl). Kliknięcie oferty przenosi do serwisu Allegro,
+    <p>Na stronie potwierdzenia „nadal używam”, na stronie „Wspieraj” (/wspieraj) i w kafelku „Oferty” wyświetlane są oferty Allegro (linki partnerskie
+      Allegro Share) pobierane z serwera administratora (api-allegro.d4g.pl) – ten serwer widzi wtedy adres IP Twojego urządzenia,
+      jak każda strona internetowa. Zeskanowanie kodu QR oferty otwiera ją w serwisie Allegro na Twoim telefonie. Kliknięcie oferty przenosi do serwisu Allegro,
       który przetwarza dane na własnych zasadach.</p>
   </section>
 

@@ -36,6 +36,11 @@
       }
       if (st !== 200) { flash(d.message || 'Błąd połączenia (' + st + ')', true); return; }
       $('content').className = '';
+      // link z wersji mobilnej (/ustawienia#grafik, #frame-box) – przewiń do sekcji, gdy już się zbudowała
+      if (/^#[a-z\-]+$/.test(location.hash)) setTimeout(function () {
+        var t = document.getElementById(location.hash.slice(1));
+        if (t && t.scrollIntoView) t.scrollIntoView();
+      }, 700);
       $('who').innerHTML = '';
       $('who').appendChild(document.createTextNode('Zalogowano: ' + d.email +
         (d.valid_until ? ' · konto aktywne do ' + fmt(d.valid_until).split(' ')[0] + ' (przedłuża się po kliknięciu w mailu „Czy nadal korzystasz?”)' : '')));
@@ -88,7 +93,7 @@
   var D_NUM = ['clock_size', 'date_size', 'shift', 'night_from', 'night_to', 'night_level', 'sound_repeat', 'clock_weight',
     'quiet_from', 'quiet_to', 'hourly_count', 'hourly_step', 'names_size', 'cards_size', 'notif_minutes'];
   var D_BOOL = ['show_seconds', 'show_holiday', 'show_names', 'show_sun', 'show_garbage', 'show_notif', 'show_weather', 'show_forecast', 'show_hourly',
-    'night_dim', 'night_clock_only', 'quiet', 'warn_meteo', 'warn_hydro', 'warn_sound'];
+    'night_dim', 'night_clock_only', 'quiet', 'warn_meteo', 'warn_hydro', 'warn_sound', 'names_under_date'];
   (function buildSelects() {
     var pcts = [60, 70, 80, 90, 100, 110, 120, 130, 140, 150], sels = document.querySelectorAll('select.pct'), i, j;
     for (i = 0; i < sels.length; i++) for (j = 0; j < pcts.length; j++) {

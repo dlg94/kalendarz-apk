@@ -8,6 +8,6 @@ cd "$(dirname "$0")/.."
 [ -f .serwer ] || { echo "Brak pliku .serwer (uzytkownik@serwer:ścieżka/do/static)"; exit 1; }
 TARGET="$(head -n1 .serwer | tr -d '\r')"
 HOST="${TARGET%%:*}"; DIR="${TARGET#*:}"
-ssh "$HOST" "cd $DIR && tar cf - --exclude=admin.* --exclude=sw.js ." | tar xf - -C web
+ssh "$HOST" "cd $DIR && tar cf - --exclude=admin.* --exclude=admin-* --exclude=sw.js ." | tar xf - -C web
 echo "web/ zaktualizowane. Zmiany:"; git status --short web || true
 echo "Jeśli serwer dostał nowe /api/... – dopisz je w apk/local-api.js (funkcja route)."

@@ -1,0 +1,19 @@
+{
+  "id": "/m",
+  "name": "Kalendarz – telefon",
+  "short_name": "Kalendarz",
+  "description": "Kalendarz d4g na telefonie: dziś, wpisy, notatki, grafik, odbiór śmieci, pogoda.",
+  "lang": "pl",
+  "start_url": "/m",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f3ef",
+  "theme_color": "#1b1b1f",
+  "icons": [
+    { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

@@ -37,11 +37,13 @@ var KalApps = (function () {
       events_days: a.events_days || 14, events_holidays: a.events_holidays !== false,
       events_shift: a.events_shift === true, events_garbage: a.events_garbage === true, events_card: a.events_card === true,
       memo_tags: a.memo_tags || [], memo_main: a.memo_main === true,
-      memo_main_all: a.memo_main_all !== false, memo_main_tags: a.memo_main_tags || [] };
+      memo_main_all: a.memo_main_all !== false, memo_main_tags: a.memo_main_tags || [],
+      bars_badge: a.bars_badge === undefined ? 'clock' : a.bars_badge, music: a.music === true, tuya: a.tuya || 0 };
   }
 
   // ======================= nakładka i kafelki =======================
   var root = $('apps'), view = null, idleTimer = null;
+  var music = { state: '', title: '', vol: 100 }, musicBox = null, musicFrame = null, musicVolEl = null;  // kafelek „Muzyka” (niżej)
 
   var TILES = [
     { id: 'timer', icon: '⏱', name: 'Minutnik' },
@@ -53,18 +55,26 @@ var KalApps = (function () {
         true;  // własne wpisy (＋) można dodać zawsze
     } },
     { id: 'memo', icon: '🗒', name: 'Notatki' },
-    { id: 'home', icon: '🏠', name: 'Dom', need: function (a) { return a.home.length > 0; } },
+    { id: 'home', icon: '🏠', name: 'Dom', need: function (a) { return a.home.length > 0 || a.tuya > 0; } },
     { id: 'camera', icon: '📷', name: 'Kamera', need: function (a) { return a.cameras.length > 0; } },
-    { id: 'weather', icon: '🌡', name: 'Pogoda', need: function () { return !!(K.weather && K.weather()); } }
+    { id: 'weather', icon: '🌡', name: 'Pogoda', need: function () { return !!(K.weather && K.weather()); } },
+    { id: 'music', icon: '🎵', name: 'Muzyka', need: function (a) { return a.music; } },
+    { id: 'mobile', icon: '📱', name: 'Na telefon' },
+    { id: 'bars', icon: '📌', name: 'Powiadomienia', need: function () { return barsList().length > 0; } }
   ];
 
   function hasShift(a) { return shPeople(a).length > 0; }
   // grafik: główna osoba (apps.shift) + grafiki innych osób (apps.shift.more), każdy z ikonką i imieniem/inicjałami
   function shPeople(a) {
     var sh = (a || apps()).shift || {}, out = [], more = sh.more || [];
-    if (sh.start && sh.cycle && sh.cycle.length) out.push(sh);
-    for (var i = 0; i < more.length; i++) if (more[i].start && more[i].cycle && more[i].cycle.length) out.push(more[i]);
+    if (shSet(sh)) out.push(sh);
+    for (var i = 0; i < more.length; i++) if (shSet(more[i])) out.push(more[i]);
     return out;
+  }
+  function shSet(p) {  // grafik ustawiony: cykl albo ręcznie zaznaczone dni
+    if (p.start && p.cycle && p.cycle.length) return true;
+    for (var k in p.manual || {}) if (p.manual.hasOwnProperty(k)) return true;
+    return false;
   }
   function shMark(p) { return p.icon || p.name || ''; }  // krótko (linijka, kratki miesiąca)
   function shName(p) { return ((p.icon || '') + ' ' + (p.name || '')).replace(/^ +| +$/g, ''); }
@@ -85,11 +95,12 @@ var KalApps = (function () {
   function touch() {
     mark();
     clearTimeout(idleTimer);
-    if (!view) return;
+    if (!view || view === 'music' || view === 'offers') return;  // muzyka i oferty nie zamykają się same
     idleTimer = setTimeout(close, view === 'tiles' ? TILES_IDLE : APP_IDLE);
   }
   function close() {
     clearTimeout(idleTimer);
+    musicHide();
     view = null;
     root.className = 'hidden';
     root.innerHTML = '';
@@ -109,10 +120,15 @@ var KalApps = (function () {
   }
 
   function openTiles() {
+    musicHide();
     view = 'tiles';
     root.innerHTML = '';
     root.className = '';
     var a = apps(), grid = el('div', 'ap-tiles');
+    var back = btn('ap-tile ap-tile-back', '', close);  // „Wstecz” jako pierwszy kafelek
+    back.appendChild(el('span', 'ap-ico', '↩'));
+    back.appendChild(el('span', 'ap-name', 'Wstecz'));
+    grid.appendChild(back);
     for (var i = 0; i < TILES.length; i++) (function (t) {
       if (a.tiles[t.id] === false || (t.need && !t.need(a))) return;
       var b = btn('ap-tile', '', function () { openApp(t.id); });
@@ -130,13 +146,49 @@ var KalApps = (function () {
     set.appendChild(el('span', 'ap-ico', '⚙'));
     set.appendChild(el('span', 'ap-name', 'Ustawienia'));
     grid.appendChild(set);
-    var back = btn('ap-tile ap-tile-back', '', close);
-    back.appendChild(el('span', 'ap-ico', '↩'));
-    back.appendChild(el('span', 'ap-name', 'Wstecz'));
-    grid.appendChild(back);
+    var offers = btn('ap-tile ap-tile-offers', '', function () { openApp('offers'); });  // zawsze widoczny, ostatni
+    offers.appendChild(el('span', 'ap-ico', '🛒'));
+    offers.appendChild(el('span', 'ap-name', 'Oferty'));
+    grid.appendChild(offers);
     root.appendChild(grid);
+    fitTiles();
+    // kafelki dokładane później przez inne skrypty (np. „Ramka” z ramka.js) – dopasuj jeszcze raz
+    if (window.MutationObserver) new MutationObserver(fitTiles).observe(grid, { childList: true });
     touch();
   }
+  // Dużo kafelków (np. w pionie po dwa w rzędzie) nie mieści się na ekranie – dobierz liczbę kolumn i rozmiar tak,
+  // żeby wszystkie były widoczne. Nigdy większe niż w CSS; przy kilku kafelkach zostają jak były.
+  function fitTiles() {
+    var grid = root.firstChild;
+    if (view !== 'tiles' || !grid || !grid.children.length) return;
+    var tiles = grid.children, n = tiles.length, i, k;
+    for (i = 0; i < n; i++) {  // najpierw rozmiar z CSS
+      tiles[i].style.width = tiles[i].style.height = '';
+      for (k = 0; k < tiles[i].children.length; k++) tiles[i].children[k].style.fontSize = tiles[i].children[k].style.maxWidth = '';
+    }
+    var cs = window.getComputedStyle(tiles[0]), gs = window.getComputedStyle(grid), rs = window.getComputedStyle(root);
+    var s0 = tiles[0].offsetWidth, m = (parseFloat(cs.marginLeft) || 0) + (parseFloat(cs.marginRight) || 0);
+    var pad = s0 - (parseFloat(cs.width) || s0);  // padding + ramka (width w CSS to sama zawartość)
+    var bt = document.getElementById('buttons'), btH = bt && bt.offsetHeight ? bt.offsetHeight + 8 : 0;  // przyciski na dole
+    var W = root.clientWidth - (parseFloat(rs.paddingLeft) || 0) - (parseFloat(rs.paddingRight) || 0) - 2;
+    var H = root.clientHeight - (parseFloat(rs.paddingTop) || 0) - (parseFloat(rs.paddingBottom) || 0) -
+      Math.max(parseFloat(gs.paddingBottom) || 0, btH) - 2;
+    var cols0 = Math.max(1, Math.floor(W / (s0 + m)));
+    if (Math.ceil(n / cols0) * (s0 + m) <= H) return;  // mieści się – bez zmian
+    var best = 0;
+    for (var c = 1; c <= n; c++) best = Math.max(best, Math.min(s0, W / c - m, H / Math.ceil(n / c) - m));
+    var minS = Math.min(W, H) * 0.17;  // mniejsze byłyby nieczytelne – wtedy przewijanie
+    var sz = Math.floor(Math.max(best, minS)), f = sz / s0;
+    for (i = 0; i < n; i++) {
+      tiles[i].style.width = tiles[i].style.height = Math.max(10, sz - pad) + 'px';
+      for (k = 0; k < tiles[i].children.length; k++) {
+        var ch = tiles[i].children[k];
+        ch.style.fontSize = Math.round(parseFloat(window.getComputedStyle(ch).fontSize) * Math.max(f, 0.55)) + 'px';
+        if (/ap-sub/.test(ch.className)) ch.style.maxWidth = Math.round(sz * 0.9) + 'px';
+      }
+    }
+  }
+  window.addEventListener('resize', function () { if (view === 'tiles') fitTiles(); });
   function tileSub(id) {
     if (id === 'timer' && timer.end) return fmtDur(timer.end - Date.now());
     if (id === 'timer' && timer.left) return '⏸ ' + fmtDur(timer.left);
@@ -144,6 +196,9 @@ var KalApps = (function () {
     if (id === 'radio' && radio.idx !== null) return radio.name;
     if (id === 'shift' || (id === 'events' && apps().events_shift)) { var s = shDay(new Date(), shPeople()); return s ? 'dziś: ' + s : ''; }
     if (id === 'memo') { var mo = memoSorted(false).length; return mo ? 'do zrobienia: ' + mo : ''; }
+    if (id === 'music') return music.state === 'playing' ? '▶ ' + music.title : musicBox ? 'w tle' : '';
+    if (id === 'bars') { var bl = barsList(), off = 0; for (var bi = 0; bi < bl.length; bi++) if (bl[bi].off) off++;
+      return off ? 'odpięte: ' + off : 'na ekranie: ' + bl.length; }
     if (id === 'weather') { var w = K.weather(); return w && w.now && w.now.temp !== null ? 'teraz ' + K.deg(w.now.temp) : ''; }
     return '';
   }
@@ -158,6 +213,10 @@ var KalApps = (function () {
     else if (id === 'home') renderHome();
     else if (id === 'camera') renderCamera(0);
     else if (id === 'weather') renderWx(0);
+    else if (id === 'bars') renderBars();
+    else if (id === 'mobile') renderMobile();
+    else if (id === 'music') musicShow();
+    else if (id === 'offers') renderOffers();
     touch();
   }
 
@@ -165,7 +224,7 @@ var KalApps = (function () {
   document.addEventListener('click', function (ev) {
     if (!K.loggedIn() || view || ring.on) return;
     if (closest(ev.target, function (n) {
-      return n.id === 'buttons' || n.id === 'apps' || n.id === 'ring' || n.id === 'loginscreen' ||
+      return n.id === 'buttons' || n.id === 'apps' || n.id === 'music' || n.id === 'ring' || n.id === 'loginscreen' ||
         (n.className && String(n.className).indexOf('kal-modal') >= 0);
     })) return;
     // dotknięcie karty z prognozą -> od razu pogoda godzinowa
@@ -457,6 +516,7 @@ var KalApps = (function () {
   var vol = parseFloat(load('kal_radio_vol'));
   audio.volume = vol >= 0 && vol <= 1 ? vol : 0.7;
   function radioPlay(idx, byAlarm, viaServer) {
+    musicPause();
     var st = apps().stations[idx];
     if (!st) { radio.state = 'error'; radio.msg = 'Brak stacji.'; updRadio(); return; }
     radio.idx = idx; radio.name = st.name; radio.state = 'connecting'; radio.msg = ''; radio.byAlarm = !!byAlarm;
@@ -496,13 +556,14 @@ var KalApps = (function () {
     } else { radio.state = 'error'; radio.msg = 'Nie udało się odtworzyć stacji.'; updRadio(); }
   });
   // skala głośności: na dole drobne kroki (ciche słuchanie nocą), wyżej co 10%
-  var VOL_STEPS = [0, 1, 2, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
-  function stepVol(dir) {
-    var cur = Math.round(audio.volume * 100), i, best = 0;
+  // (wspólna dla radia i muzyki)
+  var VOL_STEPS = [0, 1, 2, 3, 5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100];
+  function volStep(cur, dir) {  // cur i wynik w % – najbliższa podziałka, potem o jedną w górę/dół
+    var i, best = 0;
     for (i = 0; i < VOL_STEPS.length; i++) if (Math.abs(VOL_STEPS[i] - cur) < Math.abs(VOL_STEPS[best] - cur)) best = i;
-    i = Math.max(0, Math.min(VOL_STEPS.length - 1, best + dir));
-    setVol(VOL_STEPS[i] / 100);
+    return VOL_STEPS[Math.max(0, Math.min(VOL_STEPS.length - 1, best + dir))];
   }
+  function stepVol(dir) { setVol(volStep(Math.round(audio.volume * 100), dir) / 100); }
   function setVol(v) {
     audio.volume = Math.max(0, Math.min(1, Math.round(v * 100) / 100));
     store('kal_radio_vol', String(audio.volume));
@@ -552,7 +613,10 @@ var KalApps = (function () {
   // ======================= grafik pracy =======================
   function shiftOf(d) { return shiftAt(apps().shift, d); }
   function shiftAt(sh, d) {
-    if (!sh || !sh.start || !sh.cycle || !sh.cycle.length) return '';
+    if (!sh) return '';
+    var man = sh.manual && sh.manual[ymd(d)];  // ręcznie zaznaczony dzień ma pierwszeństwo przed cyklem
+    if (man) return man;
+    if (!sh.start || !sh.cycle || !sh.cycle.length) return '';
     var p = sh.start.split('-');
     var diff = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(+p[0], p[1] - 1, +p[2])) / 864e5);
     if (diff < 0) return '';
@@ -561,19 +625,31 @@ var KalApps = (function () {
   }
   function shiftColor(label, sh) {
     if (!label || /^wolne$/i.test(label)) return '';
-    var colors = ['#2f6fd6', '#2e9e4f', '#b3412e', '#8e44ad', '#c27c0e', '#16a085', '#7f8c8d', '#d35400'];
-    var seen = [], cyc = (sh || apps().shift).cycle || [];
-    for (var i = 0; i < cyc.length; i++) if (cyc[i] && !/^wolne$/i.test(cyc[i]) && seen.indexOf(cyc[i]) < 0) seen.push(cyc[i]);
+    var colors = ['#2f6fd6', '#2e9e4f', '#b3412e', '#8e44ad', '#c27c0e', '#16a085', '#d35400', '#c2185b', '#5d4037', '#00838f', '#6a8f1f', '#3949ab', '#ad1457', '#7f8c8d'];
+    sh = sh || apps().shift;
+    var seen = sh._labs;  // kolejność kolorów: najpierw cykl, potem zmiany z ręcznie zaznaczonych dni (jak w ustawieniach)
+    if (!seen) {
+      seen = [];
+      var cyc = sh.cycle || [], man = sh.manual || {}, mk = [];
+      for (var i = 0; i < cyc.length; i++) if (cyc[i] && !/^wolne$/i.test(cyc[i]) && seen.indexOf(cyc[i]) < 0) seen.push(cyc[i]);
+      for (var d in man) if (man.hasOwnProperty(d)) mk.push(d);
+      mk.sort();
+      for (i = 0; i < mk.length; i++) if (!/^wolne$/i.test(man[mk[i]]) && seen.indexOf(man[mk[i]]) < 0) seen.push(man[mk[i]]);
+      try { sh._labs = seen; } catch (e) {}
+    }
     var k = seen.indexOf(label);
     return colors[(k < 0 ? 0 : k) % colors.length];
   }
   var MONTHS = ['Styczeń', 'Luty', 'Marzec', 'Kwiecień', 'Maj', 'Czerwiec', 'Lipiec', 'Sierpień', 'Wrzesień',
     'Październik', 'Listopad', 'Grudzień'];
   var shWho = -1;  // kafelek „Grafik”: -1 = wszyscy, inaczej numer osoby
+  var shOff = 0;
   function renderShift(offset) {
+    shOff = offset;
     var body = frame('🗓 Grafik pracy'), all = shPeople();
     if (!all.length) {
-      body.appendChild(el('div', 'ap-note', 'Grafik nie jest ustawiony. Wpisz datę startu i cykl w ustawieniach.'));
+      body.appendChild(el('div', 'ap-note', 'Grafik nie jest ustawiony. W ustawieniach wpisz datę startu i cykl albo zaznacz dni w kalendarzu.'));
+      body.appendChild(btn('', '✏️ Wpisz zmianę na dziś', function () { shiftDayDlg(ymd(new Date()), 0); }));
       return;
     }
     if (shWho >= all.length) shWho = -1;
@@ -600,7 +676,10 @@ var KalApps = (function () {
     var days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), today = ymd(now);
     for (var d = 1; d <= days; d++) {
       var date = new Date(first.getFullYear(), first.getMonth(), d);
-      var cell = el('div', 'sh-cell' + (ymd(date) === today ? ' sh-today' : '') + (multi ? ' sh-multi' : ''));
+      var cell = el('div', 'sh-cell sh-tap' + (ymd(date) === today ? ' sh-today' : '') + (multi ? ' sh-multi' : ''));
+      (function (key) {
+        cell.onclick = function (ev) { ev.stopPropagation(); touch(); shiftDayDlg(key, shWho < 0 ? 0 : shIndex(all[shWho])); };
+      })(ymd(date));
       cell.appendChild(el('div', 'sh-day', d));
       for (var k = 0; k < people.length; k++) {
         var lab = shiftAt(people[k], date), c = shiftColor(lab, people[k]), m = multi ? shMark(people[k]) : '';
@@ -612,6 +691,84 @@ var KalApps = (function () {
       grid.appendChild(cell);
     }
     body.appendChild(grid);
+    body.appendChild(el('div', 'ap-note', 'Dotknij dnia, aby zmienić zmianę albo wpisać własną (np. urlop).'));
+  }
+  // numer osoby dla /api/shift/day: 0 = główna (apps.shift), 1.. = apps.shift.more
+  function shIndex(p) {
+    var sh = apps().shift || {}, more = sh.more || [];
+    if (p === sh) return 0;
+    for (var i = 0; i < more.length; i++) if (more[i] === p) return i + 1;
+    return 0;
+  }
+  // zmiana jednego dnia grafiku (jak w wersji na telefon) – okno u góry ekranu, bez klawiatury na start
+  function shiftDayDlg(key, personIdx) {
+    if (noteDlg) return;
+    var sh = apps().shift || {}, list = [sh].concat(sh.more || []), cur = personIdx || 0;
+    var box = el('div', 'ev-dlg'), card = el('div', 'ev-dlg-box sd-box');
+    var p0 = key.split('-'), dt = new Date(+p0[0], p0[1] - 1, +p0[2]);
+    function shut() { if (box.parentNode) box.parentNode.removeChild(box); noteDlg = null; touch(); }
+    function draw() {
+      card.innerHTML = '';
+      var l1 = el('div', 'ev-dlg-l1');
+      l1.appendChild(el('span', 'ev-dlg-title', '🗓 Grafik – ' + dayLabel(key, new Date())));
+      l1.appendChild(btn('sd-x', '✕', shut));
+      card.appendChild(l1);
+      if (list.length > 1) {
+        var who = el('div', 'ap-row sd-row');
+        for (var i = 0; i < list.length; i++) (function (k) {
+          who.appendChild(btn(k === cur ? 'on' : '', shName(list[k]) || (k ? 'Osoba ' + (k + 1) : 'Ja'), function () { cur = k; draw(); }));
+        })(i);
+        card.appendChild(who);
+      }
+      var p = list[cur], now = shiftAt(p, dt), man = p.manual && p.manual[key];
+      var fromCycle = shiftAt({ start: p.start, cycle: p.cycle }, dt);
+      card.appendChild(el('div', 'ap-note sd-now', 'Teraz: ' + (now || 'brak grafiku') +
+        (man ? ' (wpisane ręcznie' + (fromCycle ? ', z cyklu: ' + fromCycle : '') + ')' : fromCycle ? ' (z cyklu)' : '')));
+      // zmiany z cyklu i z ręcznych dni + „wolne”
+      var labs = [], cyc = p.cycle || [], mk = p.manual || {}, j;
+      for (j = 0; j < cyc.length; j++) if (cyc[j] && !/^wolne$/i.test(cyc[j]) && labs.indexOf(cyc[j]) < 0) labs.push(cyc[j]);
+      for (var dk in mk) if (mk.hasOwnProperty(dk) && !/^wolne$/i.test(mk[dk]) && labs.indexOf(mk[dk]) < 0) labs.push(mk[dk]);
+      labs.push('wolne');
+      var opts = el('div', 'ap-row sd-row');
+      for (j = 0; j < labs.length; j++) (function (l) {
+        var b = btn(l === now ? 'on' : '', l, function () { save(l); });
+        var c = shiftColor(l, p);
+        if (c) { b.style.background = c; b.style.borderColor = c; b.style.color = '#fff'; }
+        opts.appendChild(b);
+      })(labs[j]);
+      card.appendChild(opts);
+      var l2 = el('div', 'ev-dlg-l2'), txt = el('input', 'ev-dlg-text');
+      txt.type = 'text'; txt.maxLength = 30; txt.placeholder = 'inna zmiana, np. urlop, L4, 12h dzień';
+      txt.setAttribute('autocomplete', 'off');
+      txt.onkeydown = function (ev) { touch(); if (ev.keyCode === 13) save(txt.value); else if (ev.keyCode === 27) shut(); };
+      l2.appendChild(txt);
+      l2.appendChild(btn('on', 'Zapisz', function () { save(txt.value); }));
+      card.appendChild(l2);
+      if (man) card.appendChild(btn('sd-back', '↺ Wróć do cyklu' + (fromCycle ? ' (' + fromCycle + ')' : ''), function () { save(''); }));
+      msg = el('div', 'ev-dlg-msg', '');
+      card.appendChild(msg);
+    }
+    var msg = null;
+    function say(t) { msg.innerHTML = ''; msg.appendChild(document.createTextNode(t)); }
+    function save(label) {
+      label = String(label || '').replace(/\s+/g, ' ').replace(/^ | $/g, '');
+      var p = list[cur];
+      if (!label && !(p.manual && p.manual[key])) { say('Wybierz zmianę albo wpisz własną.'); return; }
+      say('Zapisuję…');
+      KalAuth.api('POST', '/api/shift/day', { person: cur, date: key, label: label }, function (st, r) {
+        if (st !== 200) { say((r && r.message) || 'Nie udało się zapisać.'); return; }
+        var d = K.data();
+        if (d && d.apps) { d.apps.shift = r.shift; if (K.save) K.save(); }
+        shut();
+        if (view === 'shift') renderShift(shOff); else if (view === 'events') renderEvents();
+        renderMain();
+      });
+    }
+    box.onclick = function (ev) { ev.stopPropagation(); touch(); if (ev.target === box) shut(); };
+    draw();
+    box.appendChild(card);
+    root.appendChild(box);
+    noteDlg = box;
   }
 
   // ======================= wydarzenia (Google itp.) =======================
@@ -669,15 +826,16 @@ var KalApps = (function () {
       } else { b.disabled = false; b.innerHTML = ''; b.appendChild(document.createTextNode('✗ błąd')); }
     });
   }
-  function openNoteDlg() {
+  function openNoteDlg(edit) {  // edit = istniejący wpis {id, date, title} – poprawianie
     if (noteDlg) return;
     var now = new Date(), box = el('div', 'ev-dlg'), card = el('div', 'ev-dlg-box');
     // dwie linijki u góry ekranu (klawiatura telefonu zasłania dół): „Nowy wpis [data]” / „[tekst] [OK] [✕]”
     var date = el('input', 'ev-dlg-date');
-    date.type = 'date'; date.value = evPick || ymd(now);
+    date.type = 'date'; date.value = edit ? edit.date : evPick || ymd(now);
     var txt = el('input', 'ev-dlg-text');
     txt.type = 'text'; txt.maxLength = 120; txt.placeholder = 'np. Wizyta u dentysty 16:00';
     txt.setAttribute('autocomplete', 'off');
+    if (edit) txt.value = edit.title;
     var msg = el('div', 'ev-dlg-msg', '');
     var l1 = el('div', 'ev-dlg-l1'), row = el('div', 'ev-dlg-l2');
     function shut() { if (box.parentNode) box.parentNode.removeChild(box); noteDlg = null; touch(); }
@@ -686,10 +844,12 @@ var KalApps = (function () {
       if (!t) { msg.innerHTML = ''; msg.appendChild(document.createTextNode('Wpisz treść.')); txt.focus(); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { msg.innerHTML = ''; msg.appendChild(document.createTextNode('Wybierz dzień.')); return; }
       okB.disabled = true;
-      KalAuth.api('POST', '/api/notes', { date: d, title: t }, function (st, r) {
+      KalAuth.api('POST', '/api/notes' + (edit ? '/' + edit.id : ''), { date: d, title: t }, function (st, r) {
         okB.disabled = false;
         if (st !== 200) { msg.innerHTML = ''; msg.appendChild(document.createTextNode((r && r.message) || 'Nie udało się zapisać.')); return; }
-        notes.push(r.item); notesSave();
+        if (edit) { for (var i = 0; i < notes.length; i++) if (notes[i].id === edit.id) notes[i] = r.item; }
+        else notes.push(r.item);
+        notesSave();
         shut();
         if (evMode === 'month') {  // pokaż miesiąc i dzień z nowym wpisem
           var p = r.item.date.split('-');
@@ -705,7 +865,7 @@ var KalApps = (function () {
     txt.onkeydown = function (ev) { touch(); if (ev.keyCode === 13) ok(); else if (ev.keyCode === 27) shut(); };
     txt.oninput = date.onchange = touch;
     box.onclick = function (ev) { ev.stopPropagation(); touch(); if (ev.target === box) shut(); };
-    l1.appendChild(el('span', 'ev-dlg-title', 'Nowy wpis')); l1.appendChild(date);
+    l1.appendChild(el('span', 'ev-dlg-title', edit ? 'Popraw wpis' : 'Nowy wpis')); l1.appendChild(date);
     row.insertBefore(txt, row.firstChild);
     card.appendChild(l1); card.appendChild(row); card.appendChild(msg);
     box.appendChild(card);
@@ -917,8 +1077,11 @@ var KalApps = (function () {
   function evRow(e, now) {
     var row = el('div', 'ev-item' + (e.hol ? ' ev-hol' + (e.free ? ' ev-free' : '') : '') + (e.shift ? ' ev-shift' : '') + (e.gar ? ' ev-gar' : '') +
       (e.note ? ' ev-note' : ''));
-    if (e.note) (function (nid) {  // własny wpis – ✕ usuwa (po potwierdzeniu)
+    if (e.note) (function (nid) {  // własny wpis – ✕ usuwa (po potwierdzeniu), ✏️ poprawia
       row.appendChild(btn('ev-del', '✕', function (ev, b) { delNote(nid, b); }));
+      row.appendChild(btn('ev-del ev-edit', '✏️', function () {
+        for (var i = 0; i < notes.length; i++) if (notes[i].id === nid) { openNoteDlg(notes[i]); return; }
+      }));
     })(e.nid);
     row.appendChild(el('span', 'ev-time', e.hol ? (e.free ? 'dzień wolny' : 'święto') : e.shift ? 'grafik' : e.gar ? 'odpady' : e.note ? 'wpis' :
       e.allday ? 'cały dzień' : hm(new Date(e.start * 1000))));
@@ -1005,6 +1168,11 @@ var KalApps = (function () {
       ul.appendChild(el('div', 'ev-day', dayLabel(evPick, now)));
       if (!pl.length) ul.appendChild(el('div', 'ap-note', 'Brak wydarzeń.'));
       for (i = 0; i < pl.length; i++) ul.appendChild(evRow(pl[i], now));
+      (function (key) {
+        var sb = el('div', 'ap-row');
+        sb.appendChild(btn('', '🗓 Zmień grafik tego dnia', function () { shiftDayDlg(key, 0); }));
+        ul.appendChild(sb);
+      })(evPick);
       body.appendChild(ul);
       try { ul.scrollIntoView(false); } catch (e) {}  // w poziomie lista dnia jest pod siatką
     } else if (apps().ics.length && l > horizon) {
@@ -1173,6 +1341,197 @@ var KalApps = (function () {
       grid.appendChild(bt);
     })(list[i], i);
     body.appendChild(grid);
+    if (apps().tuya > 0) renderTuya(body);
+  }
+
+  // Smart Life (Tuya): wybrane w ustawieniach gniazdka/przełączniki – stan z serwera, klik = przełącz
+  function tuyaPaint(bt, d) {
+    bt.className = 'ap-btn ap-home' + (!d.online ? ' ap-bad' : (d.on ? ' ap-ok' : ''));
+    bt.lastChild.innerHTML = '';
+    bt.lastChild.appendChild(document.createTextNode(!d.online ? 'offline' : (d.on ? 'włączone' : 'wyłączone') +
+      (d.on && typeof d.power === 'number' ? ' · ' + tuyaW(d.power) : '') +
+      (d.on && d.left > 0 ? ' · ⏲ ' + tuyaMin(d.left) : '')));
+  }
+  function tuyaW(w) { return (w >= 1000 ? (w / 1000).toFixed(2) + ' kW' : (w < 10 ? w.toFixed(1) : Math.round(w)) + ' W').replace('.', ','); }
+  function tuyaMin(sec) { var m = Math.ceil(sec / 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60 ? m % 60 + ' min' : '') : m + ' min'; }
+  function tuyaRefresh(btns) {  // po scenie: nowy stan gniazdek (pomija przyciski w trakcie klikania)
+    KalAuth.api('GET', '/api/tuya/devices?kiosk=1&fresh=1', null, function (st, d) {
+      if (st !== 200) return;
+      var devs = d.devices || [];
+      for (var i = 0; i < devs.length; i++) {
+        var b = btns[devs[i].id];
+        if (b && !b.bt.disabled) { b.dev.on = devs[i].on; b.dev.online = devs[i].online; b.dev.left = devs[i].left; b.dev.power = devs[i].power; tuyaPaint(b.bt, b.dev); }
+      }
+    });
+  }
+  // Ostatnia lista z pamięci przeglądarki (kal_tuya) pokazuje się od razu, a aktualna dociąga się w tle (⟳ za ostatnim przyciskiem).
+  // Kolejność z ustawień: d.layout = ["s:<scena>", "d:<urządzenie>", "-:<nazwa grupy>"]; bez układu – sceny, potem urządzenia.
+  function tuyaOrder(d) {
+    var devs = d.devices || [], scenes = d.scenes || [], byS = {}, byD = {}, out = [], used = {}, i, lay = d.layout || [];
+    for (i = 0; i < scenes.length; i++) byS[scenes[i].id] = scenes[i];
+    for (i = 0; i < devs.length; i++) byD[devs[i].id] = devs[i];
+    for (i = 0; i < lay.length; i++) {
+      var t = lay[i].charAt(0), v = lay[i].substring(2);
+      if (t === '-') out.push({ t: '-', label: v });
+      else if (t === 's' && byS[v] && !used['s' + v]) { out.push({ t: 's', x: byS[v] }); used['s' + v] = 1; }
+      else if (t === 'd' && byD[v] && !used['d' + v]) { out.push({ t: 'd', x: byD[v] }); used['d' + v] = 1; }
+      else if (lay[i] === 'x:timer') out.push({ t: 'x' });
+    }
+    for (i = 0; i < scenes.length; i++) if (!used['s' + scenes[i].id]) out.push({ t: 's', x: scenes[i] });
+    for (i = 0; i < devs.length; i++) if (!used['d' + devs[i].id]) out.push({ t: 'd', x: devs[i] });
+    return out;
+  }
+  function tuyaKey(d) {
+    var k = [(d.layout || []).join(',')], i;
+    for (i = 0; i < (d.scenes || []).length; i++) k.push(d.scenes[i].id + '=' + d.scenes[i].name);
+    for (i = 0; i < (d.devices || []).length; i++) k.push(d.devices[i].id + '=' + d.devices[i].name);
+    return k.join('|');
+  }
+  function renderTuya(body) {
+    var grid = el('div', 'ap-grid'), info = el('div', 'ap-sub', ''), btns = {}, spin = null, cached = null;
+    var panel = el('div', 'ap-tpanel hidden'), cur = null;
+    body.appendChild(info);
+    body.appendChild(grid);
+    body.appendChild(panel);
+    try { cached = JSON.parse(load('kal_tuya') || 'null'); } catch (e) { cached = null; }
+    if (cached && (cached.devices || cached.scenes)) {
+      tuyaDraw(cached);
+      spin = el('span', 'ap-spin', '⟳'); spin.title = 'Sprawdzam aktualny stan…';
+      grid.appendChild(spin);
+    } else {
+      cached = null;
+      info.appendChild(document.createTextNode('Smart Life: ładuję…'));
+    }
+    // co 30 s nowy stan i moc – tylko gdy kafelek „Dom” jest otwarty (po zamknięciu licznik sam się kończy)
+    var auto = setInterval(function () {
+      if (!document.body.contains(grid)) { clearInterval(auto); return; }
+      if (!document.hidden && panel.className.indexOf('hidden') >= 0) tuyaRefresh(btns);
+    }, 30000);
+    KalAuth.api('GET', '/api/tuya/devices?kiosk=1', null, function (st, d) {
+      if (spin && spin.parentNode) spin.parentNode.removeChild(spin);
+      info.innerHTML = '';
+      if (st !== 200) {
+        info.appendChild(document.createTextNode('Smart Life: ' + (d.message || 'brak połączenia') + (cached ? ' (stan sprzed chwili)' : '')));
+        return;
+      }
+      store('kal_tuya', JSON.stringify({ devices: d.devices || [], scenes: d.scenes || [], layout: d.layout || [] }));
+      if (cached && tuyaKey(cached) === tuyaKey(d)) {  // te same przyciski – tylko nowy stan gniazdek
+        var devs = d.devices || [];
+        for (var i = 0; i < devs.length; i++) {
+          var b = btns[devs[i].id];
+          if (b && !b.bt.disabled) { b.dev.on = devs[i].on; b.dev.online = devs[i].online; b.dev.left = devs[i].left; b.dev.power = devs[i].power; tuyaPaint(b.bt, b.dev); }
+        }
+        cur = d;
+        return;
+      }
+      grid.innerHTML = ''; btns = {};
+      tuyaDraw(d);
+    });
+    function tuyaDraw(d) {
+      var devs = d.devices || [], scenes = d.scenes || [], order = tuyaOrder(d);
+      cur = d;
+      if (!devs.length && !scenes.length) info.appendChild(document.createTextNode('Smart Life: wybierz urządzenia w ustawieniach.'));
+      for (var o = 0; o < order.length; o++) {
+        if (order[o].t === '-') {  // linia podziału / nazwa grupy
+          grid.appendChild(el('div', 'ap-sep', order[o].label || ''));
+          if (!order[o].label) grid.lastChild.className = 'ap-sep ap-sep-empty';
+        } else if (order[o].t === 's') sceneBtn(order[o].x);
+        else if (order[o].t === 'x') timerBtn();
+        else devBtn(order[o].x);
+      }
+      // ⏲ „Wyłącz za…”: wybór urządzenia, potem czasu; licznik działa w samym gniazdku (także bez kalendarza)
+      function timerBtn() {
+        var ok = false;
+        for (var i = 0; i < devs.length; i++) if (devs[i].timer) ok = true;
+        if (!ok) return;
+        var bt = btn('ap-home', '', function () { timerPick(); });
+        bt.appendChild(el('span', 'ap-ico', '⏲'));
+        bt.appendChild(el('span', 'ap-name', 'Wyłącz za…'));
+        bt.appendChild(el('span', 'ap-sub', ''));
+        grid.appendChild(bt);
+      }
+      function timerPick() {
+        var list = (cur && cur.devices) || [];
+        panel.innerHTML = ''; panel.className = 'ap-tpanel';
+        panel.appendChild(el('div', 'ap-sub', '⏲ Które urządzenie wyłączyć? (wyłączone najpierw się włączy)'));
+        var g = el('div', 'ap-grid');
+        for (var i = 0; i < list.length; i++) (function (dv) {
+          if (!dv.timer) return;
+          var b = btn('ap-home', '', function () { if (dv.online) timerTime(dv); });
+          b.appendChild(el('span', 'ap-name', dv.name));
+          b.appendChild(el('span', 'ap-sub', ''));
+          tuyaPaint(b, dv);
+          g.appendChild(b);
+        })(list[i]);
+        g.appendChild(btn('', '✕ Zamknij', function () { panel.className = 'ap-tpanel hidden'; }));
+        panel.appendChild(g);
+        panel.scrollIntoView && panel.scrollIntoView(false);
+      }
+      function timerTime(dv) {
+        panel.innerHTML = '';
+        panel.appendChild(el('div', 'ap-sub', '⏲ ' + dv.name + ' – wyłącz za:'));
+        var g = el('div', 'ap-grid'), mins = [5, 15, 30, 45, 60, 90, 120, 180];
+        for (var i = 0; i < mins.length; i++) (function (m) {
+          g.appendChild(btn('ap-home', m % 60 ? m + ' min' : (m / 60) + ' h', function () { timerSet(dv, m); }));
+        })(mins[i]);
+        if (dv.on && dv.left > 0) g.appendChild(btn('', '⏹ Anuluj odliczanie', function () { timerSet(dv, 0); }));
+        g.appendChild(btn('', '← Wróć', function () { timerPick(); }));
+        panel.appendChild(g);
+      }
+      function timerSet(dv, m) {
+        panel.innerHTML = ''; panel.appendChild(el('div', 'ap-sub', 'Ustawiam…'));
+        KalAuth.api('POST', '/api/tuya/timer/' + dv.id, { minutes: m }, function (st, r) {
+          panel.innerHTML = '';
+          panel.appendChild(el('div', 'ap-sub', st === 200 ? (m ? '✓ ' + dv.name + ' wyłączy się za ' + tuyaMin(m * 60) : '✓ Anulowano odliczanie: ' + dv.name)
+            : '✗ ' + (r.message || 'błąd')));
+          setTimeout(function () { panel.className = 'ap-tpanel hidden'; }, 4000);
+          if (st === 200) {
+            var b = btns[dv.id];
+            if (b) { b.dev.on = r.on; b.dev.left = r.left; tuyaPaint(b.bt, b.dev); }
+            setTimeout(function () { tuyaRefresh(btns); }, 3000);
+          }
+        });
+      }
+      function sceneBtn(sc) {
+        var bt = btn('ap-home', '', function () {
+          bt.disabled = true; bt.className = 'ap-btn ap-home ap-busy';
+          KalAuth.api('POST', '/api/tuya/scene', { id: sc.id }, function (st2, r) {
+            bt.disabled = false;
+            bt.className = 'ap-btn ap-home ' + (st2 === 200 ? 'ap-ok' : 'ap-bad');
+            bt.lastChild.innerHTML = '';
+            bt.lastChild.appendChild(document.createTextNode(st2 === 200 ? '✓ wykonano' : '✗ ' + (r.message || 'błąd')));
+            setTimeout(function () { bt.className = 'ap-btn ap-home'; bt.lastChild.innerHTML = ''; }, 4000);
+            if (st2 === 200) {
+              setTimeout(function () { tuyaRefresh(btns); }, 3000);
+              setTimeout(function () { tuyaRefresh(btns); }, 8000);
+            }
+          });
+        });
+        bt.appendChild(el('span', 'ap-ico', '▶'));
+        bt.appendChild(el('span', 'ap-name', sc.name));
+        bt.appendChild(el('span', 'ap-sub', ''));
+        grid.appendChild(bt);
+      }
+      function devBtn(dev) {
+        var bt = btn('ap-home', '', function () {
+          if (!dev.online) return;
+          bt.disabled = true; bt.className = 'ap-btn ap-home ap-busy';
+          KalAuth.api('POST', '/api/tuya/toggle/' + dev.id, {}, function (st2, r) {
+            bt.disabled = false;
+            if (st2 === 200) { dev.on = r.on; tuyaPaint(bt, dev); return; }
+            tuyaPaint(bt, dev);
+            bt.lastChild.innerHTML = '';
+            bt.lastChild.appendChild(document.createTextNode('✗ ' + (r.message || 'błąd')));
+          });
+        });
+        bt.appendChild(el('span', 'ap-ico', '🔌'));
+        bt.appendChild(el('span', 'ap-name', dev.name));
+        bt.appendChild(el('span', 'ap-sub', ''));
+        tuyaPaint(bt, dev);
+        btns[dev.id] = { bt: bt, dev: dev };
+        grid.appendChild(bt);
+      }
+    }
   }
 
   // ======================= ekran główny: linie i „chipy” =======================
@@ -1186,7 +1545,9 @@ var KalApps = (function () {
   var cardsTop = null;
   var SH_DAYS = ['nie.', 'pon.', 'wto.', 'śro.', 'czw.', 'pią.', 'sob.'];  // jak w karcie prognozy
   function renderMain() {
+    if (musicBox && !(K.loggedIn() && apps().music)) musicOff();  // wyłączone w ustawieniach – zamknij odtwarzacz
     renderMainLines();
+    barsApply();
     // linijki grafiku/wydarzeń przesuwają karty – dopasuj je jeszcze raz (tylko gdy coś się przesunęło)
     var c = $('cards'), tp = c ? c.getBoundingClientRect().top : 0;
     if (tp !== cardsTop && K.fit) { cardsTop = tp; K.fit(); }
@@ -1321,7 +1682,250 @@ var KalApps = (function () {
     var na = on && a.tiles.alarm !== false ? nextAlarm() : null;
     if (na && na.at - now < 24 * 3600000) chips.push('⏰ ' + na.label);
     if (radio.idx !== null) chips.push((radio.state === 'playing' ? '📻 ' : '⏳ ') + radio.name);
+    if (music.state === 'playing' && musicBox) chips.push('🎵 ' + (music.title || 'Muzyka'));
     setLine('chips', chips.join('   '));
+  }
+
+  // ======================= wersja na telefon: opis + kod QR z jednorazowym logowaniem =======================
+  function renderMobile() {
+    var body = frame('📱 Kalendarz na telefonie');
+    var wrap = el('div', 'mo-wrap'), info = el('div', 'mo-info');
+    info.appendChild(el('div', 'mo-lead', 'Najważniejsze funkcje w kieszeni – na telefonie, w pionie.'));
+    var ul = el('ul', 'mo-list');
+    var feats = ['🏠 Dziś: pogoda, grafik, odbiór śmieci, wpisy', '📅 Kalendarz: dodawanie i poprawianie wpisów',
+      '🗒 Notatki: dodawanie i odhaczanie', '🗓 Grafik pracy: podgląd miesiąca i zmiany',
+      '🖼 Zdjęcia do ramki, 🛒 oferty, ⚙ ustawienia'];
+    for (var i = 0; i < feats.length; i++) ul.appendChild(el('li', '', feats[i]));
+    info.appendChild(ul);
+    info.appendChild(el('div', 'ap-note', 'Zeskanuj kod aparatem telefonu – telefon zaloguje się na to samo konto ' +
+      '(kod działa 10 minut i tylko raz). Potem w przeglądarce: „Zainstaluj aplikację” / „Dodaj do ekranu głównego”.'));
+    info.appendChild(el('div', 'mo-url', 'kalendarz.d4g.pl/m'));
+    var qr = el('div', 'mo-qr', '⏳'), left = el('div', 'mo-left', '');
+    var col = el('div', 'mo-col');
+    col.appendChild(qr); col.appendChild(left);
+    col.appendChild(btn('', '🔄 Nowy kod', function () { getCode(); }));
+    wrap.appendChild(info); wrap.appendChild(col);
+    body.appendChild(wrap);
+    var until = 0, timer = null;
+    function tickLeft() {
+      if (view !== 'mobile' || !left.parentNode) { clearInterval(timer); return; }
+      var s = Math.max(0, Math.round((until - Date.now()) / 1000));
+      left.innerHTML = s ? 'ważny jeszcze ' + Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60) : 'kod wygasł – „Nowy kod”';
+      if (!s) { qr.style.opacity = '.15'; clearInterval(timer); }
+    }
+    function getCode() {
+      qr.innerHTML = '⏳'; qr.style.opacity = '';
+      KalAuth.api('POST', '/api/mobile/code', {}, function (st, d) {
+        if (st !== 200 || !d.svg) { qr.innerHTML = ''; qr.appendChild(document.createTextNode((d && d.message) || 'Nie udało się utworzyć kodu.')); return; }
+        qr.innerHTML = d.svg;  // SVG z serwera (segno, sam viewBox – skaluje się do pola)
+        var sv = qr.getElementsByTagName('svg')[0];
+        if (sv && !sv.getAttribute('viewBox') && sv.getAttribute('width')) {  // starszy format: dopisz viewBox
+          sv.setAttribute('viewBox', '0 0 ' + sv.getAttribute('width') + ' ' + sv.getAttribute('height'));
+          sv.removeAttribute('width'); sv.removeAttribute('height');
+        }
+        until = Date.now() + (d.ttl || 600) * 1000;
+        clearInterval(timer); timer = setInterval(tickLeft, 1000); tickLeft();
+      });
+    }
+    getCode();
+  }
+
+  // ======================= oferty (karuzela z api-allegro.d4g.pl w ramce) =======================
+  // Strona /karuzela?osadz=1 z aplikacji allegro: zdjęcie, tytuł, cena i kod QR; strzałki i przesuwanie palcem.
+  var OFFERS_URL = 'https://api-allegro.d4g.pl/karuzela?osadz=1';
+  function renderOffers() {
+    var body = frame('🛒 Polecane oferty');
+    root.className = 'ap-offers';
+    root.firstChild.appendChild(el('div', 'of-note', '💛 Kupując przez te linki, wspierasz kalendarz – Ciebie nic to nie kosztuje.' +
+      ' Linki partnerskie Allegro Share.'));
+    var f = document.createElement('iframe');
+    f.src = OFFERS_URL + (/(^| )light( |$)/.test(document.body.className) ? '' : '&ciemne=1');
+    f.title = 'Polecane oferty';
+    body.appendChild(f);
+  }
+
+  // ======================= muzyka (muzyka.d4g.pl w ramce) =======================
+  // Ramka żyje poza #apps: „Wstecz” tylko ją chowa, więc muzyka gra dalej w tle (jak radio).
+  // Hasło do muzyki wpisuje się w samej aplikacji (zapamiętuje je ona, nie kalendarz).
+  var MUSIC_URL = 'https://muzyka.d4g.pl/', MUSIC_ORIGIN = 'https://muzyka.d4g.pl';
+  function musicShow() {
+    view = 'music';
+    root.className = 'hidden';
+    root.innerHTML = '';
+    if (!musicBox) {
+      musicBox = el('div', 'hidden');
+      musicBox.id = 'music';
+      var side = el('div', 'mu-side');  // lewa belka: przyciski jeden pod drugim
+      side.appendChild(btn('mu-btn', '← Wstecz', function () { openTiles(); }));
+      side.appendChild(btn('mu-btn', '⏹ Wyłącz', function () { musicOff(); openTiles(); }));
+      side.appendChild(btn('mu-btn', '🔊 Głośniej', function () { musicStepVol(1); }));
+      musicVolEl = el('div', 'mu-vol', '');
+      side.appendChild(musicVolEl);
+      side.appendChild(btn('mu-btn', '🔉 Ciszej', function () { musicStepVol(-1); }));
+      musicBox.appendChild(side);
+      musicFrame = document.createElement('iframe');
+      musicFrame.onload = function () { musicCmd({ cmd: 'hello' }); };  // aktualna głośność do belki
+      musicFrame.src = MUSIC_URL;
+      musicFrame.setAttribute('allow', 'autoplay; encrypted-media');
+      musicFrame.title = 'Muzyka';
+      musicBox.appendChild(musicFrame);
+      document.body.appendChild(musicBox);
+    }
+    musicBox.className = '';
+    mark();
+  }
+  function musicHide() { if (musicBox) musicBox.className = 'hidden'; }
+  function musicOff() {  // usunięcie ramki zatrzymuje muzykę
+    if (musicBox && musicBox.parentNode) musicBox.parentNode.removeChild(musicBox);
+    musicBox = musicFrame = musicVolEl = null;
+    music.state = ''; music.title = '';
+    if (view === 'music') view = null;
+    renderMain();
+  }
+  function musicCmd(m) {
+    if (!musicFrame) return;
+    m.d4g = 'music-cmd';
+    try { musicFrame.contentWindow.postMessage(m, MUSIC_ORIGIN); } catch (e) {}
+  }
+  function musicStepVol(dir) {  // ta sama skala co w radiu (na dole 1, 2, 3, 5, 8, 10, 12 %)
+    var v = volStep(music.vol, dir);
+    music.vol = v;  // od razu – kolejne szybkie dotknięcia liczą od nowej wartości
+    if (musicVolEl) musicVolEl.innerHTML = v + '%';
+    musicCmd({ cmd: 'vol', value: v / 100 });
+  }
+  function musicPause() { if (music.state === 'playing') musicCmd({ cmd: 'pause' }); }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== MUSIC_ORIGIN || !musicFrame || e.source !== musicFrame.contentWindow) return;
+    var d = e.data || {};
+    if (d.d4g !== 'music') return;
+    music.state = d.state === 'playing' ? 'playing' : 'paused';
+    music.title = String(d.title || '').slice(0, 80);
+    if (typeof d.vol === 'number') {
+      music.vol = Math.max(0, Math.min(100, Math.round(d.vol)));
+      if (musicVolEl) musicVolEl.innerHTML = music.vol + '%';
+    }
+    if (music.state === 'playing' && radio.idx !== null) radioStop();
+    renderMain();
+  });
+
+  // ======================= odpinanie pasków na ekranie głównym =======================
+  // Odpięty pasek znika do czasu, aż pojawi się w nim coś nowego (treść, której nie było przy odpinaniu).
+  // Zapamiętane tylko na tym urządzeniu (localStorage).
+  var BARS = [['warn-line', '⚠', 'Ostrzeżenia pogodowe'], ['notif-line', '🔔', 'Powiadomienia (kamery, Smart Home)'],
+    ['garbage-alert', '🗑', 'Odbiór śmieci'], ['holiday', '🎉', 'Święto'], ['shift-line', '🗓', 'Grafik'],
+    ['events-line', '📅', 'Kalendarz'], ['confirm-notice', '✉', 'Potwierdzenie konta']];
+  var unpin = {};
+  try { unpin = JSON.parse(load('kal_unpin')) || {}; } catch (e) { unpin = {}; }
+  function hasCls(e, c) { return (' ' + e.className + ' ').indexOf(' ' + c + ' ') >= 0; }
+  function barText(e) {
+    var t = e.querySelector ? e.querySelector('.mq-t') : null;  // przewijany pasek ostrzeżeń ma tekst dwa razy
+    return ((t || e).textContent || '').replace(/\s+/g, ' ').replace(/^ | $/g, '');
+  }
+  function barParts(text) {  // „📅 dziś: 10:00 Dentysta · 12:00 Basen” -> osobne pozycje
+    var p = text.split(/\s*(?:·|•|,|:\s|\s[–-]\s)\s*/), out = [];
+    for (var i = 0; i < p.length; i++) if (p[i] && out.indexOf(p[i]) < 0) out.push(p[i]);
+    return out;
+  }
+  function barOn(e) { return !hasCls(e, 'hidden') && !!barText(e); }
+  function barCovered(id, text) {  // nic nowego w stosunku do chwili odpięcia
+    var old = unpin[id], parts = barParts(text);
+    if (!old) return false;
+    for (var i = 0; i < parts.length; i++) if (old.indexOf(parts[i]) < 0) return false;
+    return true;
+  }
+  function barsList() {  // paski, które są teraz na ekranie (także odpięte)
+    var out = [];
+    if (!K.loggedIn()) return out;
+    for (var i = 0; i < BARS.length; i++) {
+      var e = $(BARS[i][0]);
+      if (e && barOn(e)) out.push({ id: BARS[i][0], icon: BARS[i][1], name: BARS[i][2], text: barText(e),
+        off: barCovered(BARS[i][0], barText(e)) });
+    }
+    return out;
+  }
+  var barsBusy = false, barsFitT = null;
+  function barsApply() {
+    if (barsBusy) return;
+    barsBusy = true;
+    var moved = false, dirty = false;
+    for (var i = 0; i < BARS.length; i++) {
+      var id = BARS[i][0], e = $(id);
+      if (!e) continue;
+      var hide = false;
+      if (unpin[id] && barOn(e)) {
+        if (barCovered(id, barText(e))) hide = true;
+        else { delete unpin[id]; dirty = true; }  // pojawiło się coś nowego – pokaż i zapomnij odpięcie
+      }
+      var has = hasCls(e, 'unpinned');
+      if (hide && !has) { e.className = (e.className ? e.className + ' ' : '') + 'unpinned'; moved = true; }
+      else if (!hide && has) { e.className = (' ' + e.className + ' ').replace(/ unpinned /g, ' ').replace(/^ +| +$/g, ''); moved = true; }
+    }
+    if (dirty) store('kal_unpin', JSON.stringify(unpin));
+    barsBadge();
+    barsBusy = false;
+    if (moved && K.fit) { clearTimeout(barsFitT); barsFitT = setTimeout(function () { cardsTop = null; K.fit(); }, 0); }
+  }
+  // licznik odpiętych powiadomień w rogu (nad godziną albo nad temperaturą) – dotknięcie otwiera listę
+  var badgeEl = null;
+  function barsBadge() {
+    var a = apps(), where = a.bars_badge, n = 0, i;
+    if (K.loggedIn() && where && a.tiles.bars !== false) {
+      for (i = 0; i < BARS.length; i++) { var e = $(BARS[i][0]); if (e && hasCls(e, 'unpinned')) n++; }
+    }
+    if (!n) { if (badgeEl) badgeEl.className = 'hidden'; return; }
+    if (!badgeEl) {
+      badgeEl = el('div', '');
+      badgeEl.id = 'unpin-badge';
+      badgeEl.onclick = function (ev) { ev.stopPropagation(); openApp('bars'); };
+      document.body.appendChild(badgeEl);
+    }
+    badgeEl.className = where === 'weather' ? 'ub-right' : 'ub-left';
+    var t = '🔕 ' + n + ' odpięte';
+    if (badgeEl.textContent !== t) { badgeEl.innerHTML = ''; badgeEl.appendChild(document.createTextNode(t)); }
+  }
+  function barsSet(id, off) {
+    var e = $(id);
+    if (off && e && barOn(e)) unpin[id] = barParts(barText(e));
+    else delete unpin[id];
+    store('kal_unpin', JSON.stringify(unpin));
+    barsApply();
+  }
+  (function () {  // paski zmienia też app.js (ostrzeżenia, powiadomienia, śmieci…) – pilnuj każdej zmiany
+    if (!window.MutationObserver) { setInterval(barsApply, 2000); return; }
+    var mo = new MutationObserver(function () { barsApply(); });
+    for (var i = 0; i < BARS.length; i++) {
+      var e = $(BARS[i][0]);
+      if (e) mo.observe(e, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true, characterData: true });
+    }
+  })();
+  function renderBars() {
+    var body = frame('📌 Powiadomienia'), list = barsList(), off = 0, i;
+    body.appendChild(el('div', 'ap-note', 'Odepnij (✖) to, czego nie chcesz teraz widzieć – wróci samo, gdy pojawi się coś nowego. ' +
+      '📌 przypina z powrotem. „Wszystkie” (u góry) – wszystkie naraz.'));
+    if (!list.length) { body.appendChild(el('div', 'ap-note', 'Na ekranie nie ma teraz żadnych powiadomień.')); return; }
+    for (i = 0; i < list.length; i++) if (list[i].off) off++;
+    var row = el('div', 'bar-all');  // w linii nagłówka, obok „Wstecz” (w pionie – pod nim)
+    if (off < list.length) row.appendChild(btn('', '✖ Wszystkie', function () {
+      for (var j = 0; j < list.length; j++) if (!list[j].off) barsSet(list[j].id, true);
+      renderBars();
+    }));
+    if (off) row.appendChild(btn('', '📌 Wszystkie', function () {
+      for (var j = 0; j < list.length; j++) barsSet(list[j].id, false);
+      renderBars();
+    }));
+    root.firstChild.className += ' bar-head';
+    root.firstChild.appendChild(row);
+    var ul = el('div', 'ap-list');
+    for (i = 0; i < list.length; i++) (function (b) {
+      var it = el('div', 'mm-item bar-item' + (b.off ? ' bar-off' : ''));
+      var tx = el('div', 'mm-text');
+      tx.appendChild(el('span', 'mm-tag', b.icon + ' ' + b.name + (b.off ? ' · odpięte' : '')));
+      tx.appendChild(el('div', 'bar-text', b.text));
+      it.appendChild(tx);
+      it.appendChild(btn('mm-btn', b.off ? '📌 Przypnij' : '✖ Odepnij', function () { barsSet(b.id, !b.off); renderBars(); }));
+      ul.appendChild(it);
+    })(list[i]);
+    body.appendChild(ul);
   }
 
   // ======================= zegar aplikacji =======================
@@ -1352,6 +1956,8 @@ var KalApps = (function () {
     notesTick(vch); memosTick(vch);  // notatki też (np. odhaczone na innym urządzeniu)
     notesVer = v;
     if (view === 'memo') { if (!memoDlg) renderMemos(); }
+    else if (view === 'events') { if (!noteDlg) renderEvents(); }  // bez openApp – nie zeruje miesiąca i dnia
+    else if (view === 'shift') { if (!noteDlg) renderShift(shOff); }
     else if (view && view !== 'tiles' && !edit && !noteDlg) openApp(view);
   }
 

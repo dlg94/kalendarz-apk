@@ -94,6 +94,43 @@ body.settings { overflow: auto; height: auto; min-height: 100%; font-size: 16px;
 .searchrow select.cc { width: auto; margin: 0 6px; display: inline-block; }
 .icon-l { max-width: 90px; }
 h3.sub { font-size: 14px; color: #999; font-weight: 500; margin: 14px 0 4px; }
+
+.music-egg { cursor: pointer; padding: 0 4px; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* grafik – ręczne zaznaczanie dni (pędzel) */
+.sp-ov { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 50; background: rgba(0,0,0,.75);
+  overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.sp-box { max-width: 560px; margin: 0 auto; min-height: 100%; background: #111; padding: 12px; -webkit-user-select: none; user-select: none; }
+.sp-top { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-pack: justify; -webkit-justify-content: space-between;
+  justify-content: space-between; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-bottom: 6px; font-size: 18px; }
+.sp-pal { margin: 8px 0; }
+.sp-pal .kal-btn.sp-chip { padding: 7px 12px; font-size: 15px; margin: 0 6px 6px 0; border: 2px solid transparent; }
+.sp-pal .kal-btn.sp-chip.on { border-color: #fff; box-shadow: 0 0 0 2px #2f6fd6; }
+.sp-nav { text-align: center; margin: 6px 0; }
+.sp-nav .kal-btn { margin: 0 4px; }
+.sp-month { display: inline-block; min-width: 150px; font-weight: 600; font-size: 17px; }
+.sp-grid { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
+  touch-action: none; -ms-touch-action: none; }
+.sp-hd, .sp-cell { width: 14.28%; text-align: center; box-sizing: border-box; }
+.sp-hd { font-size: 12px; color: #888; padding: 2px 0; }
+.sp-cell { min-height: 54px; padding: 3px 2px; border: 1px solid #222; cursor: pointer; }
+.sp-cell.sp-empty { border-color: transparent; cursor: default; }
+.sp-cell.sp-man { border: 2px solid #ffd24d; border-radius: 6px; }
+.sp-cell.sp-today .sp-day { color: #fff; font-weight: 700; text-decoration: underline; }
+.sp-day { font-size: 13px; color: #aaa; }
+.sp-lab { font-size: 12px; border-radius: 5px; padding: 3px 1px; margin-top: 2px; color: #fff; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; min-height: 1em; }
+.sp-lab.sp-off { color: #666; }
+.sp-act { margin: 8px 0; }
+.sp-act .kal-btn { margin: 0 6px 6px 0; }
+.sp-paste { margin-top: 10px; }
+.sp-paste summary { cursor: pointer; padding: 6px 0; }
+.sp-paste textarea { width: 100%; box-sizing: border-box; font-size: 15px; margin: 6px 0; }
+body.light .sp-box { background: #fff; }
+body.light .sp-cell { border-color: #ddd; }
+body.light .sp-cell.sp-man { border-color: #e0a800; }
+body.light .sp-cell.sp-today .sp-day { color: #000; }
+body.light .sp-lab.sp-off { color: #999; }
 .settings .checks label.check { margin-right: 18px; }
 
 /* sekcja zaawansowana (zwinięta) */
@@ -192,3 +229,16 @@ body.light #frame-box .fr-local { background: #e6eefb; color: #223; }
 .memo-which > label.check { display: inline-block; margin-right: 16px; }
 #ap-memo-pick { margin: 4px 0 0 24px; }
 #ap-memo-pick input:disabled, .memo-which input:disabled { opacity: .5; }
+
+/* Smart Life / Tuya */
+.tuya-qr svg { width: 220px; height: 220px; display: block; margin: 10px 0; }
+.tuya-devs { list-style: none; padding: 0; margin: 6px 0; }
+.tuya-devs li { margin: 4px 0; }
+#tuya-box .kal-bad { color: #ff7a66; }
+.tuya-order { list-style: none; padding: 0; margin: 6px 0 10px; }
+.tuya-order li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin: 4px 0; border: 1px solid #333; border-radius: 8px; }
+.tuya-order li.sep { border-style: dashed; }
+.tuya-order .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tuya-order input { flex: 1; min-width: 0; margin: 0; }
+.tuya-order .kal-btn { margin: 0; padding: 4px 10px; min-width: 0; }
+body.light .tuya-order li { border-color: #d8d0bf; }

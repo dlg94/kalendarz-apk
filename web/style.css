@@ -22,6 +22,10 @@ body.light { background: #f4f1ea; color: #1b1b1b; }
 #weekday { font-size: 7vmin; font-weight: 300; text-transform: capitalize; }
 #date { font-size: 6vmin; font-weight: 500; }
 #dayinfo { font-size: 3.2vmin; color: #888; margin-top: 0.8vmin; }
+/* imiona pod „dniem roku”: zawsze jedna linia (app.js zmniejsza czcionkę); width:0 + min-width:100% –
+   długi napis nie rozpycha kolumny z datą, tylko zajmuje jej szerokość */
+#dayinfo-names { width: 0; min-width: 100%; white-space: nowrap; overflow: hidden; color: #bbb; margin-top: 0.6vmin; }
+body.light #dayinfo-names { color: #555; }
 .sunday #weekday, .free #weekday { color: #ff6b5e; }
 
 #holiday { margin-top: 1.5vmin; font-size: 4.2vmin; color: #ffb35c; }
@@ -607,3 +611,79 @@ body.light .ev-dlg-date, body.light .ev-dlg-text { background: #fff; color: #222
 .ev-dlg-l2 .ap-btn { margin: 0 0 0 1.6vmin; min-height: 0; padding: 1.4vmin 3vmin; font-size: 4.2vmin; }
 .ev-dlg-msg { min-height: 0; margin-top: .8vmin; }
 .ev-dlg-msg:empty { display: none; }
+/* zmiana jednego dnia grafiku (kafelki „Grafik” i „Kalendarz”) */
+.sh-tap { cursor: pointer; }
+.sd-box .ev-dlg-l1 { -webkit-box-pack: justify; -webkit-justify-content: space-between; justify-content: space-between; }
+.sd-box .sd-x { margin: 0; min-height: 0; padding: 1vmin 2.6vmin; }
+.sd-row { -webkit-flex-wrap: wrap; flex-wrap: wrap; margin: 1vmin 0; }
+.sd-row .ap-btn { min-height: 0; padding: 1.4vmin 3vmin; margin: 0 1.4vmin 1.4vmin 0; }
+.sd-now { margin: .5vmin 0 1vmin; }
+.sd-box .sd-back { margin: 1.4vmin 0 0; min-height: 0; padding: 1.2vmin 3vmin; }
+
+/* kafelek „Muzyka” – muzyka.d4g.pl w ramce (gra w tle po „Wstecz”) */
+#music { position: fixed; left: 0; top: 0; right: 0; bottom: 0; z-index: 9; background: #000;  /* nad kafelkami (6) i przyciskami (7), pod oknami (10) i budzikiem (20) */
+  display: -webkit-box; display: -webkit-flex; display: flex; }
+#music.hidden { display: none; }
+#music .mu-side { -webkit-flex-shrink: 0; flex-shrink: 0; width: 17vmin; padding: 1.5vmin 1vmin; box-sizing: border-box;
+  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; }
+#music .mu-btn { display: block; width: 100%; margin: 0 0 1.5vmin; padding: 1.6vmin .5vmin; font-size: 2.8vmin; line-height: 1.25; white-space: normal; }
+#music .mu-vol { text-align: center; color: #999; font-size: 2.8vmin; margin: -.5vmin 0 1vmin; min-height: 1.2em; }
+#music iframe { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: #111; }
+
+/* kafelek „Na telefon” – opis i kod QR */
+.mo-wrap { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
+.mo-info { -webkit-box-flex: 1; -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; padding-right: 3vmin; }
+.mo-lead { font-size: 4.2vmin; margin-bottom: 1.5vmin; }
+.mo-list { margin: 0 0 1.5vmin 4vmin; font-size: 3.4vmin; line-height: 1.5; }
+.mo-url { font-size: 4vmin; color: #7fb0ff; margin-top: 1vmin; }
+.mo-col { text-align: center; -webkit-flex-shrink: 0; flex-shrink: 0; }
+.mo-qr { width: 46vmin; height: 46vmin; background: #fff; border-radius: 2vmin; padding: 1.5vmin; color: #000; font-size: 4vmin;
+  display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; margin: 0 auto 1vmin; }
+.mo-qr svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+.mo-left { font-size: 3vmin; color: #999; margin-bottom: 1vmin; }
+@media (orientation: portrait) { .mo-wrap { display: block; } .mo-info { padding: 0 0 3vmin; } .mo-qr { width: 70vmin; height: 70vmin; } }
+
+/* odpinanie pasków (kafelek „Powiadomienia”) */
+#unpin-badge { position: fixed; top: .6vmin; z-index: 5; font-size: 2.6vmin; color: #999; background: rgba(40,40,40,.85);
+  border-radius: 2vmin; padding: .3vmin 1.6vmin; cursor: pointer; }
+#unpin-badge.ub-left { left: 3vmin; }
+#unpin-badge.ub-right { right: 3vmin; }
+#unpin-badge.hidden { display: none; }
+body.light #unpin-badge { color: #555; background: rgba(230,230,230,.9); }
+body.nightmin #unpin-badge { display: none !important; }
+.unpinned { display: none !important; }
+.bar-item .bar-text { margin-top: .6vmin; }
+.ap-head .bar-all { margin: 0 0 0 auto; display: -webkit-box; display: -webkit-flex; display: flex; white-space: nowrap; }
+.ap-head .bar-all .ap-btn { margin-left: 1.5vmin; font-size: 3.6vmin; }
+@media (orientation: landscape) { .ap-head.bar-head { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
+  .ap-head.bar-head .ap-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } }
+@media (orientation: portrait) { .ap-head .bar-all { width: 100%; margin: 2vmin 0 0; } .ap-head .bar-all .ap-btn { margin: 0 1.5vmin 0 0; } }
+.bar-item.bar-off .bar-text { opacity: .5; }
+
+/* kafelek „🛒 Oferty” – karuzela ofert w ramce na całą wysokość pod nagłówkiem */
+#apps.ap-offers { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-orient: vertical;
+  -webkit-flex-direction: column; flex-direction: column; overflow: hidden; }
+#apps.ap-offers .ap-head { -webkit-flex-shrink: 0; flex-shrink: 0; margin-bottom: 1vmin; }
+#apps.ap-offers .ap-body { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-height: 0; padding: 0; }
+#apps.ap-offers iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+@media (orientation: landscape) { #apps.ap-offers .ap-head { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
+  #apps.ap-offers .ap-title, #apps.ap-offers .ap-back { white-space: nowrap; -webkit-flex-shrink: 0; flex-shrink: 0; } }
+#apps.ap-offers .of-note { margin-left: auto; padding-left: 3vmin; -webkit-flex: 0 1 auto; flex: 0 1 auto; min-width: 0; max-width: 60%; font-size: 2.4vmin; line-height: 1.35;
+  color: #999; text-align: right; }
+body.light #apps.ap-offers .of-note { color: #666; }
+@media (orientation: portrait) { #apps.ap-offers .of-note { max-width: none; width: 100%; margin: 1.5vmin 0 0; padding: 0; text-align: left; } }
+
+/* Smart Life: ⟳ za ostatnim przyciskiem, gdy w tle dociąga się aktualny stan */
+.ap-spin { display: inline-block; align-self: center; font-size: 6vmin; margin: 1vmin 2vmin; opacity: .55;
+  -webkit-animation: kalspin 1s linear infinite; animation: kalspin 1s linear infinite; }
+@-webkit-keyframes kalspin { to { -webkit-transform: rotate(360deg); } }
+@keyframes kalspin { to { transform: rotate(360deg); } }
+
+/* Smart Life: linia podziału / nazwa grupy w kafelku „Dom” */
+.ap-sep { -webkit-flex-basis: 100%; flex-basis: 100%; width: 100%; border-top: 1px solid #444; margin: 2vmin 1vmin 0.5vmin;
+  padding-top: 1vmin; font-size: 3.4vmin; color: #9a9a9a; text-transform: uppercase; letter-spacing: .05em; }
+.ap-sep-empty { padding-top: 0; }
+body.light .ap-sep { border-color: #d8d0bf; color: #7a705c; }
+
+.ap-tpanel { border-top: 1px solid #444; margin-top: 2vmin; padding-top: 1vmin; }

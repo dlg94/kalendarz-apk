@@ -98,6 +98,8 @@
       <div class="checks">
         <label class="check"><input type="checkbox" id="d-show_holiday"> święta</label>
         <label class="check"><input type="checkbox" id="d-show_names"> imieniny</label>
+        <label class="check" title="Same dzisiejsze imiona pod „N. dzień roku” – zawsze w jednej linii (czcionka dopasowuje się sama). Kartę „Imieniny” możesz wtedy wyłączyć.">
+          <input type="checkbox" id="d-names_under_date"> imieniny pod dniem roku</label>
         <label class="check"><input type="checkbox" id="d-show_sun"> słońce</label>
         <label class="check"><input type="checkbox" id="d-show_garbage"> odbiór śmieci</label>
         <label class="check"><input type="checkbox" id="d-show_notif"> powiadomienia</label>
@@ -169,6 +171,12 @@
       <p class="hint">Dotknięcie ekranu kalendarza pokazuje kafelki z aplikacjami (ostatni – „Wstecz”, po 10 s bez dotyku
         powrót sam). Zaznacz, które mają być widoczne. „Kalendarz” pokazuje polskie święta i kalendarze dodane niżej (opcjonalnie też grafik i odbiór odpadów). Radio włączasz w sekcji „Radio”, „Dom” (Smart Home) – w „Zaawansowane”.</p>
       <div class="checks" id="ap-tiles"></div>
+      <label>Licznik odpiętych powiadomień (kafelek „📌 Powiadomienia”)
+        <select id="ap-bars-badge">
+          <option value="clock">w rogu nad godziną</option>
+          <option value="weather">w rogu nad temperaturą</option>
+          <option value="">nie pokazuj</option>
+        </select></label>
     </section>
 
     <section>
@@ -204,7 +212,7 @@
       </div>
     </section>
 
-    <section>
+    <section id="grafik">
       <h2>🗓 Grafik pracy</h2>
       <p class="hint">Tak jak w <a href="https://pliki.d4g.pl/udost/generator-grafik.html" target="_blank" rel="noopener">generatorze grafiku</a>:
         data pierwszego dnia cyklu i kolejne dni cyklu, oddzielone przecinkami (puste lub „wolne” = wolne).
@@ -221,6 +229,9 @@
       <button type="button" id="ap-sh-p4" class="kal-btn">Preset: 4 dni</button>
       <button type="button" id="ap-sh-p21" class="kal-btn">Preset: 3 tygodnie (21 dni)</button>
       <p class="hint" id="ap-sh-preview"></p>
+      <p class="hint">Nietypowy grafik (zmienia się co miesiąc, zamiany, urlop)? Zaznacz dni ręcznie w kalendarzu albo wklej je jako listę.
+        Ręcznie zaznaczone dni zastępują cykl – cykl możesz zostawić pusty.</p>
+      <button type="button" id="ap-sh-paint" class="kal-btn">✏️ Zaznacz dni w kalendarzu</button>
       <h3 class="sub">Grafiki innych osób (rodzina)</h3>
       <p class="hint">Każda osoba ma własny cykl. Na kalendarzu przy zmianie widać jej ikonkę (albo imię/inicjały, gdy nie ma ikonki),
         a w kafelku „Grafik” można pokazać wszystkich naraz albo jedną osobę.</p>
@@ -280,7 +291,10 @@
 
     <details id="adv-box" class="adv">
       <summary>⚙ Zaawansowane <span class="beta">beta</span></summary>
-      <p class="hint">Funkcje w fazie testów: powiadomienia z kamer/ntfy, radio przez serwer, podgląd kamery i przyciski Smart Home.</p>
+      <p class="hint">Funkcje w fazie testów: powiadomienia z kamer/ntfy, radio przez serwer, podgląd kamery i przyciski Smart Home.
+        <span id="ap-music-egg" class="music-egg">🎵</span></p>
+      <label class="check hidden" id="ap-music-row"><input type="checkbox" id="ap-music"> 🎵 Muzyka – kafelek z odtwarzaczem
+        muzyka.d4g.pl (wymaga hasła do tej aplikacji), gra w tle jak radio</label>
 
     <section>
       <h2>Powiadomienia</h2>
@@ -369,6 +383,40 @@
     </section>
     </details>
 
+    <section id="tuya-box" class="hidden">
+      <h2>🔌 Smart Life / Tuya <span class="beta">beta</span></h2>
+      <div id="tuya-connect" class="hidden">
+        <p class="hint">Połącz swoje konto Smart Life (albo Tuya Smart), a wybrane gniazdka i przełączniki pojawią się
+          w kafelku „Dom” – jeden klik włącza lub wyłącza.</p>
+        <p class="hint"><b>1.</b> W aplikacji Smart Life: zakładka <b>Ja</b> → <b>⚙ koło zębate w prawym górnym rogu</b> (nie „Ustawienia” na środku ekranu) → <b>Konto i bezpieczeństwo</b> → na samym dole <b>Kod użytkownika</b>.
+          Skopiuj kod i wpisz go niżej.<br><b>2.</b> Zeskanuj pokazany kod QR aplikacją Smart Life i potwierdź.<br>
+          Aplikacja zapyta o zgodę dla <b>„Home Assistant”</b> – kalendarz używa tego samego, oficjalnego mechanizmu Tuya
+          co Home Assistant i tej nazwy nie da się zmienić. Dostęp możesz w każdej chwili odłączyć tutaj.</p>
+        <input type="text" id="tuya-code" class="kal-input" placeholder="Kod użytkownika" autocomplete="off" maxlength="40">
+        <button type="button" id="tuya-start" class="kal-btn kal-primary">Pokaż kod QR</button>
+        <div id="tuya-qr" class="tuya-qr"></div>
+      </div>
+      <div id="tuya-linked" class="hidden">
+        <p id="tuya-name" class="hint"></p>
+        <p class="hint">Zaznacz urządzenia, które mają być w kafelku „Dom” (zapisuje się od razu).</p>
+        <ul id="tuya-devs" class="tuya-devs"></ul>
+        <p class="hint">Sceny („Uruchom jednym dotknięciem” w Smart Life) – przycisk ▶ w kafelku „Dom”:</p>
+        <ul id="tuya-scenes" class="tuya-devs"></ul>
+        <h3 class="sub">↕ Kolejność i grupy</h3>
+        <p class="hint">Tak ułożone będą przyciski w kafelku „Dom” (na ekranie i w telefonie). Strzałkami ↑ ↓ zmienisz kolejność,
+          a „Linia podziału” podzieli przyciski na grupy – możesz ją nazwać (np. „Parter”, „Ogród”) albo zostawić pustą.</p>
+        <ul id="tuya-order" class="tuya-order"></ul>
+        <button type="button" id="tuya-sep" class="kal-btn">➕ Linia podziału</button>
+        <h3 class="sub">👤 Dostęp dla gości</h3>
+        <p class="hint">Link (albo QR) dla kuriera czy gościa: bez logowania, tylko wybrane sceny (np. „Otwórz furtkę”),
+          ograniczony czasem, godzinami i liczbą użyć. Usunięty link przestaje działać od razu.</p>
+        <div id="tuya-guests"></div>
+        <button type="button" id="tuya-refresh" class="kal-btn">↻ Odśwież listę</button>
+        <button type="button" id="tuya-unlink" class="kal-btn kal-link">Odłącz Smart Life</button>
+      </div>
+      <p id="tuya-msg" class="hint"></p>
+    </section>
+
     <div class="saverow">
       <button type="button" id="save" class="kal-btn kal-primary">Zapisz</button>
       <button type="button" id="app-reload" class="kal-btn" title="Pobierz najnowszą wersję kalendarza i przeładuj">↻ Odśwież aplikację</button>
@@ -394,5 +442,7 @@
 <script src="/static/ustawienia.js"></script>
 <script src="/static/ustawienia-apps.js"></script>
 <script src="/static/ramka.js"></script>
+<script src="/static/goscie.js"></script>
+<script src="/static/ustawienia-tuya.js"></script>
 </body>
 </html>

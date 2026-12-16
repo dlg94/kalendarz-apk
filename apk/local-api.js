@@ -27,7 +27,7 @@
     shift: 4, night_dim: false, night_from: 22, night_to: 6, night_level: 50, night_clock_only: false,
     sound: 'dingdong', sound_repeat: 2, clock_weight: 200,
     show_weather: true, show_forecast: true, show_hourly: false, hourly_count: 0, hourly_step: 1,
-    names_size: 100, cards_size: 100, notif_minutes: 60, warn_meteo: false, warn_hydro: false, warn_sound: true,
+    names_size: 100, names_under_date: false, cards_size: 100, notif_minutes: 60, warn_meteo: false, warn_hydro: false, warn_sound: true,
     quiet: false, quiet_from: 22, quiet_to: 7
   };
 
@@ -159,7 +159,7 @@
     if (inArr(SOUNDS, raw.sound)) d.sound = raw.sound;
     var bools = ['show_seconds', 'show_holiday', 'show_names', 'show_sun', 'show_garbage', 'show_notif',
       'night_dim', 'night_clock_only', 'show_weather', 'show_forecast', 'show_hourly', 'quiet',
-      'warn_meteo', 'warn_hydro', 'warn_sound'];
+      'warn_meteo', 'warn_hydro', 'warn_sound', 'names_under_date'];
     for (var i = 0; i < bools.length; i++) if (raw[bools[i]] !== undefined) d[bools[i]] = !!raw[bools[i]];
     return d;
   }
@@ -209,11 +209,13 @@
       (Array.isArray(sh.more) ? sh.more.slice(0, 5) : []).forEach(function (p) {
         if (!p || typeof p !== 'object') return;
         var ps = s(p.start, 10), pc = cleanCycle(p.cycle), name = cleanNote(p.name, 20), icon = cleanNote(p.icon, 8);
-        if (pc.length || name || icon) more.push({ name: name, icon: icon, start: DATE_RX.test(ps) ? ps : '', cycle: pc });
+        var pm = cleanManual(p.manual);
+        if (pc.length || name || icon || Object.keys(pm).length)
+          more.push({ name: name, icon: icon, start: DATE_RX.test(ps) ? ps : '', cycle: pc, manual: pm });
       });
       out.shift = { start: DATE_RX.test(start) ? start : '', cycle: cleanCycle(sh.cycle),
         main: sh.main === undefined ? true : !!sh.main, days: clamp(toInt(sh.days, 2) || 2, 1, 7),
-        name: cleanNote(sh.name, 20), icon: cleanNote(sh.icon, 8), more: more };
+        name: cleanNote(sh.name, 20), icon: cleanNote(sh.icon, 8), manual: cleanManual(sh.manual), more: more };
     }
     ['events_shift', 'events_garbage', 'events_card', 'memo_main', 'memo_main_all'].forEach(function (key) {
       if (raw[key] !== undefined) out[key] = !!raw[key];
@@ -271,6 +273,22 @@
       .replace(/[\u0000-\u001f\u007f-\u009f\u00ad\u200b-\u200f\u2028-\u202e\u2060-\u2064\ufeff]/g, ' ')
       .replace(/[<>]/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
     return x.slice(0, limit || NOTE_LEN);
+  }
+  // ręcznie zmienione dni grafiku {"RRRR-MM-DD": "zmiana"} – jak clean_manual na serwerze (60 dni wstecz … ~2 lata naprzód)
+  function cleanManual(v) {
+    var out = {};
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+    var t = new Date(), iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+    var lo = iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 60)), hi = iso(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 800));
+    var keys = Object.keys(v).sort().slice(0, 3000), n = 0;
+    for (var i = 0; i < keys.length && n < 900; i++) {
+      var k = keys[i], lab = cleanNote(v[k], 30), p = k.split('-');
+      if (!lab || !DATE_RX.test(k) || k < lo || k > hi) continue;
+      var d = new Date(+p[0], p[1] - 1, +p[2]);
+      if (d.getMonth() !== p[1] - 1 || d.getDate() !== +p[2]) continue;
+      out[k] = lab; n++;
+    }
+    return out;
   }
   function cleanCycle(v) {
     var cycle = Array.isArray(v) ? v.slice(0, 62).map(function (c) { return cleanNote(c, 30); }) : [];
@@ -1219,6 +1237,27 @@
         var note = { id: newId(), date: nd, title: nt, created: now() };
         db().notes.push(note); bump();
         return [200, { ok: true, item: { id: note.id, date: nd, title: nt } }];
+      }
+      if ((m = /^\/api\/notes\/(\d+)$/.exec(p))) {  // zmiana treści lub dnia własnego wpisu (✏️ w kafelku „Kalendarz”)
+        var ed = noteDate(body.date), et2 = cleanNote(body.title, NOTE_LEN), en = null, eid = +m[1];
+        if (!ed || !et2) return [400, { error: 'bad', message: 'Wpisz treść i wybierz dzień.' }];
+        db().notes.forEach(function (n) { if (n.id === eid) en = n; });
+        if (!en) return [404, { error: 'not found' }];
+        en.date = ed; en.title = et2; bump();
+        return [200, { ok: true, item: { id: eid, date: ed, title: et2 } }];
+      }
+      if (p === '/api/shift/day') {  // zmiana jednego dnia grafiku; pusty label = dzień wraca do cyklu
+        var sdate = s(body.date, 10), slab = cleanNote(body.label, 30), sp = parseInt(body.person || 0, 10);
+        if (!DATE_RX.test(sdate)) return [400, { error: 'bad', message: 'Zły dzień.' }];
+        var sa = JSON.parse(JSON.stringify(userApps())), ssh = sa.shift || {}, smore = ssh.more || [];
+        var tg = sp === 0 ? ssh : (sp >= 1 && sp <= smore.length ? smore[sp - 1] : null);
+        if (!tg) return [400, { error: 'bad', message: 'Nie ma takiej osoby w grafiku.' }];
+        var man = {}, mk;
+        for (mk in (tg.manual || {})) if (tg.manual.hasOwnProperty(mk)) man[mk] = tg.manual[mk];
+        if (slab) man[sdate] = slab; else delete man[sdate];
+        tg.manual = man; sa.shift = ssh;
+        db().apps = cleanApps(sa, userApps()); bump();
+        return [200, { ok: true, shift: db().apps.shift }];
       }
       if ((m = /^\/api\/notes\/(\d+)\/delete$/.exec(p))) {
         var before = db().notes.length, nid = +m[1];
