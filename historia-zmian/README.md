@@ -3,3 +3,4 @@
 Każda zmiana ma plik `RRRR-MM-DD_nazwa.md`: co zrobiono (dla użytkownika) i jak cofnąć (dla agenta AI).
 
 - [2026-12-16 – zmiany ze strony: Oferty, poprawianie wpisów, grafik dnia, imieniny pod datą](2026-12-16_zmiany-ze-strony.md)
+- [2026-12-16 – Smart Life / Tuya jak na stronie](2026-12-16_smart-life-tuya.md)

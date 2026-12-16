@@ -44,8 +44,11 @@
         GUGiK dostaje współrzędne ustawionej miejscowości, żeby ustalić powiat, a z IMGW telefon pobiera listę ostrzeżeń.</li>
       <li><b>GitHub</b> (api.github.com) – raz dziennie sprawdzenie, czy jest nowa wersja aplikacji (bez żadnych danych z kalendarza).
         Można to wyłączyć w ustawieniach („📦 Wersja aplikacji”).</li>
-      <li><b>Tuya / Smart Life</b> – tylko gdy połączysz konto w „Smart Home”: e-mail i hasło trafiają raz do Tuya przy logowaniu,
-        potem telefon używa klucza logowania od Tuya, żeby pobrać listę scen i je uruchamiać. Hasła aplikacja nie zapisuje.</li>
+      <li><b>Tuya / Smart Life</b> – tylko gdy połączysz konto w sekcji „🔌 Smart Life / Tuya”: telefon wysyła do Tuya kod użytkownika
+        ze Smart Life, a po zeskanowaniu kodu QR i Twojej zgodzie dostaje od Tuya klucz dostępu (zgoda widnieje w Smart Life jako
+        „Home Assistant”). Klucz jest zapisany tylko w tym telefonie; telefon używa go, żeby pobierać listę urządzeń, scen i ich stan
+        oraz wysyłać polecenia (włącz/wyłącz, licznik, scena). „Odłącz Smart Life” unieważnia klucz w Tuya i kasuje go z telefonu.
+        Starszy sposób (e-mail i hasło, tylko sceny) – hasło trafia raz do Tuya przy logowaniu i nie jest zapisywane.</li>
       <li><b>Adresy, które sam podasz</b> – kalendarze .ics (np. Google), przyciski Smart Home, kamery i źródło powiadomień.</li>
     </ul>
     <p>Te usługi widzą adres IP Twojego telefonu i przetwarzają go na własnych zasadach.

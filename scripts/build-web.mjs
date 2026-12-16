@@ -13,9 +13,9 @@ const WEB = join(ROOT, 'web');
 const APK = join(ROOT, 'apk');
 const OUT = join(ROOT, 'www');
 const SKIP = new Set(['sw.js', 'admin.html', 'admin.js', 'admin.css', 'admin-mail.js', 'manifest.webmanifest',
-  // wersja na telefon (/m), linki dla gości i Smart Life przez serwer – w aplikacji ich nie ma (APK działa bez serwera;
-  // sceny Tuya ma własne: apk/tuya.js)
-  'm.html', 'm.js', 'm.css', 'm.webmanifest', 'goscie.js', 'ustawienia-tuya.js',
+  // wersja na telefon (/m) i linki dla gości – w aplikacji ich nie ma (potrzebują serwera). Smart Life ze strony
+  // (ustawienia-tuya.js) zostaje – odpowiada mu local-api.js (telefon sam łączy się z Tuya)
+  'm.html', 'm.js', 'm.css', 'm.webmanifest', 'goscie.js',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']);
 
 rmSync(OUT, { recursive: true, force: true });
@@ -51,6 +51,15 @@ function fixLinks(text) {
 // przestanie pasować, budowanie wypisze ostrzeżenie (żeby nie wróciły opisy z wersji webowej).
 const REP = {
   'ustawienia.html': [
+    // Smart Life w aplikacji: bez linków dla gości, połączenie z Tuya robi telefon
+    [`        <h3 class="sub">👤 Dostęp dla gości</h3>
+        <p class="hint">Link (albo QR) dla kuriera czy gościa: bez logowania, tylko wybrane sceny (np. „Otwórz furtkę”),
+          ograniczony czasem, godzinami i liczbą użyć. Usunięty link przestaje działać od razu.</p>
+        <div id="tuya-guests"></div>
+`, ''],
+    ['w kafelku „Dom” – jeden klik włącza lub wyłącza.</p>',
+      'w kafelku „Dom” – jeden klik włącza lub wyłącza. Telefon łączy się z Tuya sam – klucze zostają w tym telefonie.</p>'],
+    ['Tak ułożone będą przyciski w kafelku „Dom” (na ekranie i w telefonie).', 'Tak ułożone będą przyciski w kafelku „Dom”.'],
     ['Widać je na wszystkich Twoich urządzeniach.', 'Są zapisane w tym telefonie (z komputera – przez „Zarządzanie z komputera”).'],
     // w aplikacji zmiany działają od razu – bez „pobierania ustawień co …” (pole zostaje ukryte dla ustawienia.js)
     ['<label>Telefon pobiera zmiany ustawień co', '<label class="hidden">Telefon pobiera zmiany ustawień co'],
@@ -73,6 +82,9 @@ const REP = {
       'Funkcje w fazie testów: powiadomienia z kamer/ntfy, podgląd kamery (także RTSP) i przyciski Smart Home.'],
     ['Na telefonie dźwięk włącza się po pierwszym dotknięciu ekranu kalendarza (wymóg przeglądarki).',
       'W aplikacji dźwięk powiadomień gra od razu, bez dotykania ekranu.'],
+  ],
+  'ustawienia-tuya.js': [
+    ["$('tuya-qr').innerHTML = d.svg;  // SVG z serwera (segno)", "$('tuya-qr').innerHTML = d.svg;  // SVG z telefonu (qrcode.js)"],
   ],
   'ustawienia-apps.js': [
     ['  function directBadge(url) {',
@@ -135,9 +147,8 @@ for (const f of readdirSync(OUT)) {
   if (f.endsWith('.html')) {
     let html = fixLinks(readFileSync(p, 'utf8'));
     html = html.replace(/\s*<script src="ramka\.js"><\/script>/g, '');
-    // Smart Life z serwera (sekcja w ustawieniach, linki gości) – w APK własne sceny Tuya (apk/tuya.js używa id tuya-box)
-    html = html.replace(/\s*<script src="(goscie|ustawienia-tuya)\.js"><\/script>/g, '');
-    html = html.replace(/\s*<section id="tuya-box"[\s\S]*?<\/section>/, '');  // ramka z wersji web – w APK własna (apk/ramka.js, wstawiana niżej)
+    // linki dla gości (Smart Life) potrzebują serwera – w aplikacji ich nie ma
+    html = html.replace(/\s*<script src="goscie\.js"><\/script>/g, '');  // ramka z wersji web – w APK własna (apk/ramka.js, wstawiana niżej)
     html = html.replace(/\s*<link rel="manifest"[^>]*>/, '');
     html = html.replace('</head>', '<link rel="stylesheet" href="apk.css">\n</head>');
     // „serwer w telefonie” zaraz po auth.js (podmienia KalAuth.api); strony bez auth.js – na końcu.

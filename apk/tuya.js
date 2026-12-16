@@ -1,4 +1,7 @@
-/* Wersja APK: sceny Tuya / Smart Life w ustawieniach (sekcja „Smart Home”).
+/* Wersja APK: STARY sposób – sceny Tuya po e-mailu i haśle (px1.tuyaus.com). Od 16.12.2026 nowe połączenie
+   (kod użytkownika + QR, gniazdka) robi sekcja ze strony (ustawienia-tuya.js + local-api.js: /api/tuya/status…).
+   Ta sekcja pokazuje się tylko komuś, kto ma jeszcze połączone stare konto – żeby mógł je zostawić albo rozłączyć.
+   Sceny Tuya / Smart Life w ustawieniach (sekcja „Smart Home”).
    Logowanie, lista scen i wybór przycisków do kafelka „Dom”. Całą rozmowę z Tuya prowadzi telefon
    (local-api.js: /api/tuya…) – działa też z komputera przez „Zarządzanie z komputera”. ES5. */
 (function () {
@@ -16,18 +19,22 @@
 
   function addSection() {
     var home = $('ap-home'), content = $('content');
-    if (!home || !content || $('tuya-box') || !window.KalAuth) return;
+    if (!home || !content || $('tuya-old-box') || !window.KalAuth) return;
     var sec = home;
     while (sec && sec.tagName !== 'SECTION') sec = sec.parentNode;
     if (!sec) return;
     var box = document.createElement('div');
-    box.id = 'tuya-box';
+    box.id = 'tuya-old-box';
     sec.appendChild(box);
 
     var S = { connected: false }, filter = '', busy = false;
 
     function render() {
-      var html = '<h3 class="sub">✨ Sceny Tuya / Smart Life</h3>' +
+      box.className = S.connected ? '' : 'hidden';  // stary sposób – tylko gdy konto jest jeszcze połączone
+      if (!S.connected) { box.innerHTML = ''; return; }
+      var html = '<h3 class="sub">✨ Sceny Tuya (stary sposób – e-mail i hasło)</h3>' +
+        '<p class="hint">Nowe połączenie (gniazdka, moc, „Wyłącz za…”) jest niżej, w sekcji „🔌 Smart Life / Tuya”. ' +
+        'Po połączeniu tam możesz tu „Rozłączyć”.</p>' +
         '<p class="hint">Sceny „Dotknij, aby uruchomić” z aplikacji <b>Smart Life</b> albo <b>Tuya Smart</b> (także np. LSC Smart Connect) ' +
         'jako przyciski w kafelku „Dom”. Telefon łączy się z chmurą Tuya sam – bez serwera kalendarza. ' +
         'Hasło nie jest zapisywane, zostaje tylko klucz logowania od Tuya (odnawia się sam).</p>';

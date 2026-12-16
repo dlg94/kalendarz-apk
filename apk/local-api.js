@@ -316,6 +316,7 @@
     out.home = []; out.ics = [];
     for (i = 0; i < apps.home.length; i++) out.home.push({ label: apps.home[i].label, icon: apps.home[i].icon, confirm: apps.home[i].confirm });
     tuyaPicked().forEach(function (sc) { out.home.push({ label: sc.name, icon: '✨', confirm: false, tuya: true }); });
+    out.tuya = tyCount();  // Smart Life (nowy sposób) – ile przycisków w kafelku „Dom”
     for (i = 0; i < apps.ics.length; i++) out.ics.push({ name: apps.ics[i].name });
     return out;
   }
@@ -1169,6 +1170,330 @@
     return [404, { message: 'Nieznane polecenie Tuya.' }];
   }
 
+  // ───────────────────────── Smart Life / Tuya – nowy sposób (kod użytkownika + QR) ─────────────────────────
+  // Ten sam mechanizm co strona kalendarza (biblioteka tuya-device-sharing-sdk, czyli integracja Home Assistant),
+  // przepisany na JS: telefon sam rozmawia z chmurą Tuya, klucze zostają w telefonie. Zapytania są szyfrowane
+  // (AES-GCM) i podpisywane (HMAC-SHA256) jak w customerapi.py. API dla stron jak na serwerze: /api/tuya/status,
+  // qr, poll, devices, choose, toggle/<id>, timer/<id>, scene, unlink. Bez linków dla gości (potrzebują serwera).
+
+  var TY_CLIENT = 'HA_3y9q4ak7g4ephrvke', TY_SCHEMA = 'haauthorize', TY_LOGIN = 'https://apigw.iotbing.com';
+  var TY_SWITCH = ['switch_1', 'switch', 'switch_led', 'switch_on'];
+  var TY_ID_RX = /^[A-Za-z0-9]{6,64}$/, TY_SCENE_RX = /^\d{1,20}:[A-Za-z0-9]{4,64}$/, TY_CODE_RX = /^[A-Za-z0-9]{4,32}$/;
+  var TY_MAX_DEV = 24, TY_MAX_SC = 24, TY_MAX_SEP = 20;
+  var tyPending = null, tyCache = null, tyRefreshing = null;
+
+  function ty() { return db().tuya2 || null; }
+
+  // MD5 (WebCrypto go nie ma) – hex z tekstu UTF-8
+  function md5hex(str) {
+    var b = utf8(str), n = b.length, words = [], i;
+    var len = ((n + 8) >> 6) + 1 << 4;
+    for (i = 0; i < len; i++) words[i] = 0;
+    for (i = 0; i < n; i++) words[i >> 2] |= b[i] << ((i % 4) * 8);
+    words[n >> 2] |= 0x80 << ((n % 4) * 8);
+    words[len - 2] = n * 8;
+    var K = [], S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+    for (i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+    var a0 = 0x67452301, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476;
+    for (var off = 0; off < len; off += 16) {
+      var A = a0, B = b0, C = c0, D = d0;
+      for (i = 0; i < 64; i++) {
+        var F, g, r = i >> 4;
+        if (r === 0) { F = (B & C) | (~B & D); g = i; }
+        else if (r === 1) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+        else if (r === 2) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+        else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+        var tmp = D; D = C; C = B;
+        var x = (A + F + K[i] + words[off + g]) | 0, sft = S[r * 4 + (i % 4)];
+        B = (B + ((x << sft) | (x >>> (32 - sft)))) | 0;
+        A = tmp;
+      }
+      a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+    }
+    var out = '';
+    [a0, b0, c0, d0].forEach(function (w) { for (var j = 0; j < 4; j++) out += ('0' + ((w >>> (j * 8)) & 255).toString(16)).slice(-2); });
+    return out;
+  }
+  function utf8(s0) { return Array.prototype.slice.call(new TextEncoder().encode(s0)); }
+  function hex(buf) { var a = new Uint8Array(buf), o = ''; for (var i = 0; i < a.length; i++) o += ('0' + a[i].toString(16)).slice(-2); return o; }
+  function b64(bytes) { var s1 = ''; for (var i = 0; i < bytes.length; i++) s1 += String.fromCharCode(bytes[i]); return btoa(s1); }
+  function unb64(str) { var s1 = atob(str), a = new Uint8Array(s1.length); for (var i = 0; i < s1.length; i++) a[i] = s1.charCodeAt(i); return a; }
+  function hmacHex(key, msg) {
+    var subtle = window.crypto.subtle;
+    return subtle.importKey('raw', new TextEncoder().encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+      .then(function (k) { return subtle.sign('HMAC', k, new TextEncoder().encode(msg)); }).then(hex);
+  }
+  function aesKey(secret) {
+    return window.crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+  }
+  function tyNonce() {
+    var abc = 'ABCDEFGHJKMNPQRSTWXYZabcdefhijkmnprstwxyz2345678', r = new Uint8Array(12), o = '';
+    window.crypto.getRandomValues(r);
+    for (var i = 0; i < 12; i++) o += abc.charAt(r[i] % abc.length);
+    return o;
+  }
+  function tyEncrypt(text, secret) {  // base64(nonce) + base64(szyfr+tag) – jak _aes_gcm_encrypt
+    var nonce = new TextEncoder().encode(tyNonce());
+    return aesKey(secret).then(function (k) {
+      return window.crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, k, new TextEncoder().encode(text));
+    }).then(function (ct) { return b64(nonce) + b64(new Uint8Array(ct)); });
+  }
+  function tyDecrypt(data, secret) {
+    var raw = unb64(data);
+    return aesKey(secret).then(function (k) {
+      return window.crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, k, raw.subarray(12));
+    }).then(function (pt) { return new TextDecoder().decode(pt); });
+  }
+  function uuid4() {
+    if (window.crypto.randomUUID) return window.crypto.randomUUID();
+    var r = new Uint8Array(16); window.crypto.getRandomValues(r);
+    r[6] = (r[6] & 15) | 64; r[8] = (r[8] & 63) | 128;
+    var h = hex(r);
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+
+  // jedno zapytanie do chmury Tuya (bez odświeżania klucza) – CustomerApi.__request
+  function tyRaw(method, path, params, body) {
+    var T = ty(), tok = T.token || {}, rid = uuid4(), hashKey = md5hex(rid + (tok.refresh_token || ''));
+    var secret, q = '', b = '';
+    return hmacHex(rid, hashKey).then(function (h) {
+      secret = h.slice(0, 16);
+      return params && Object.keys(params).length ? tyEncrypt(JSON.stringify(params), secret) : '';
+    }).then(function (qe) {
+      q = qe;
+      return body && Object.keys(body).length ? tyEncrypt(JSON.stringify(body), secret) : '';
+    }).then(function (be) {
+      b = be;
+      var headers = { 'X-appKey': TY_CLIENT, 'X-requestId': rid, 'X-sid': '', 'X-time': String(Date.now()) };
+      if (tok.access_token) headers['X-token'] = tok.access_token;
+      var signStr = ['X-appKey', 'X-requestId', 'X-sid', 'X-time', 'X-token'].filter(function (k) { return headers[k]; })
+        .map(function (k) { return k + '=' + headers[k]; }).join('||') + q + b;
+      return hmacHex(hashKey, signStr).then(function (sign) {
+        headers['X-sign'] = sign;
+        var opts = { method: method, timeout: 15, headers: headers };
+        if (b) { opts.body = JSON.stringify({ encdata: b }); headers['Content-Type'] = 'application/json'; }
+        return get(T.endpoint + path + (q ? '?encdata=' + encodeURIComponent(q) : ''), opts);
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var ret = JSON.parse(r.text);
+      if (!ret.success) { var e = new Error('Tuya: ' + (ret.msg || ret.code || 'błąd')); e.code = ret.code; throw e; }
+      if (!ret.result) return ret;
+      return tyDecrypt(ret.result, secret).then(function (txt) {
+        try { ret.result = JSON.parse(txt); } catch (e2) { ret.result = txt; }
+        return ret;
+      });
+    });
+  }
+  // klucz odnawiany minutę przed końcem (refresh_access_token_if_need); błąd odnawiania nie przerywa zapytania
+  function tyRefresh() {
+    var T = ty(), tok = T.token || {};
+    if ((tok.t || 0) + (tok.expire_time || 0) * 1000 - 60000 > Date.now()) return Promise.resolve();
+    if (tyRefreshing) return tyRefreshing;
+    tyRefreshing = tyRaw('GET', '/v1.0/m/token/' + tok.refresh_token, null, null).then(function (ret) {
+      var r = ret.result || {};
+      if (r.accessToken) {
+        T.token = { t: ret.t, expire_time: r.expireTime, uid: r.uid, access_token: r.accessToken, refresh_token: r.refreshToken };
+        save();
+      }
+    })['catch'](function () {}).then(function () { tyRefreshing = null; });
+    return tyRefreshing;
+  }
+  function tyApi(method, path, params, body) {
+    return tyRefresh().then(function () { return tyRaw(method, path, params, body); });
+  }
+
+  function tySwitch(st) {
+    for (var i = 0; i < TY_SWITCH.length; i++) if (typeof st[TY_SWITCH[i]] === 'boolean') return TY_SWITCH[i];
+    return null;
+  }
+  // skala mocy (cur_power) z opisu urządzenia – pobierana raz na urządzenie i zapamiętana
+  function tyScale(id) {
+    var T = ty();
+    T.scale = T.scale || {};
+    if (T.scale[id] !== undefined) return Promise.resolve(T.scale[id]);
+    return tyApi('GET', '/v1.1/m/life/' + id + '/specifications', null, null).then(function (ret) {
+      var sc = 0;
+      ((ret.result || {}).status || []).forEach(function (x) {
+        if (x && x.code === 'cur_power') { try { sc = toInt(JSON.parse(x.values).scale, 0) || 0; } catch (e) { sc = 0; } }
+      });
+      T.scale[id] = Math.max(0, Math.min(sc, 3)); save();
+      return T.scale[id];
+    }, function () { return 0; });
+  }
+  // urządzenia [{id, name, online, code, on, timer, left, power}] i sceny [{id, name}] – jak tuya_fetch (pamięć 20 s)
+  function tyFetch(fresh) {
+    if (tyCache && !fresh && Date.now() - tyCache.at < 20000) return Promise.resolve(tyCache.data);
+    var devs = [], scenes = [];
+    return tyApi('GET', '/v1.0/m/life/users/homes', null, null).then(function (ret) {
+      var homes = (ret.result || []).map(function (h) { return String(h.ownerId); });
+      return Promise.all(homes.map(function (hid) {
+        var pd = tyApi('GET', '/v1.0/m/life/ha/home/devices', { homeId: hid }, null).then(function (r) {
+          return Promise.all((r.result || []).map(function (d) {
+            var st = {};
+            (d.status || []).forEach(function (x) { if (x && x.code !== undefined) st[x.code] = x.value; });
+            var code = tySwitch(st), tcode = code && code.indexOf('switch') === 0 ? 'countdown' + code.slice(6) : null;
+            if (!tcode || typeof st[tcode] !== 'number') tcode = null;
+            var dev = { id: String(d.id), name: cleanNote(d.name || d.id, 60), online: !!d.online, code: code,
+              on: code ? st[code] : null, timer: tcode, left: tcode ? toInt(st[tcode], 0) : 0, power: null };
+            devs.push(dev);
+            if (typeof st.cur_power !== 'number') return null;
+            return tyScale(dev.id).then(function (sc) { dev.power = Math.round(st.cur_power / Math.pow(10, sc) * 10) / 10; });
+          }));
+        });
+        var ps = tyApi('GET', '/v1.0/m/scene/ha/home/scenes', { homeId: hid }, null).then(function (r) {
+          (r.result || []).forEach(function (sc) {
+            if (!sc || sc.enabled === false) return;
+            var sid = hid + ':' + (sc.scene_id || sc.sceneId || sc.id || '');
+            if (TY_SCENE_RX.test(sid)) scenes.push({ id: sid, name: cleanNote(sc.name || 'Scena', 60) });
+          });
+        }, function () {});
+        return Promise.all([pd, ps]);
+      }));
+    }).then(function () {
+      function byName(a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0; }
+      devs.sort(byName); scenes.sort(byName);
+      tyCache = { at: Date.now(), data: { devices: devs, scenes: scenes } };
+      return tyCache.data;
+    });
+  }
+  function tyLayout(T) {  // jak tuya_layout na serwerze
+    var chosen = T.devices || [], sc = T.scenes || [], out = [], seen = {}, seps = 0;
+    (T.layout || []).forEach(function (item) {
+      var i = item.indexOf(':'), kind = i < 0 ? item : item.slice(0, i), val = i < 0 ? '' : item.slice(i + 1);
+      if (kind === '-' && seps < TY_MAX_SEP) { out.push('-:' + val.replace(/^\s+|\s+$/g, '').slice(0, 40)); seps++; }
+      else if ((kind === 's' && sc.indexOf(val) >= 0) || (kind === 'd' && chosen.indexOf(val) >= 0) || (item === 'x:timer' && chosen.length)) {
+        if (!seen[item]) { out.push(item); seen[item] = 1; }
+      }
+    });
+    sc.forEach(function (id) { if (!seen['s:' + id]) out.push('s:' + id); });
+    chosen.forEach(function (id) { if (!seen['d:' + id]) out.push('d:' + id); });
+    if (chosen.length && !seen['x:timer']) out.push('x:timer');
+    return out;
+  }
+  function tyCount() { var T = ty(); return T ? (T.devices || []).length + (T.scenes || []).length : 0; }
+  function tyFail(e, text) {
+    return [502, { error: 'fetch', message: text || 'Smart Life nie odpowiada. Jeśli to się powtarza – połącz konto ponownie.',
+      detail: (e && e.message) || '' }];
+  }
+  function tyQrSvg(text) {
+    return new Promise(function (resolve) {
+      function go() { window.QRCodeLib.toString(text, { type: 'svg', margin: 2, errorCorrectionLevel: 'Q' }).then(resolve, function () { resolve(''); }); }
+      if (window.QRCodeLib) { go(); return; }
+      var sc = document.createElement('script');
+      sc.src = 'qrcode.js'; sc.onload = go; sc.onerror = function () { resolve(''); };
+      document.head.appendChild(sc);
+    });
+  }
+  function tyCommand(id, cmds) {
+    return tyApi('POST', '/v1.1/m/thing/' + id + '/commands', null, { commands: cmds });
+  }
+  function uniq(list) { return list.filter(function (x, i) { return list.indexOf(x) === i; }); }
+
+  function apiTuya2(method, p, body, q0) {
+    var T = ty(), m;
+    if (p === '/api/tuya/status') {
+      return [200, { enabled: true, linked: !!T, name: (T && T.name) || '', chosen: T ? T.devices || [] : [],
+        chosen_scenes: T ? T.scenes || [] : [] }];
+    }
+    if (p === '/api/tuya/qr') {
+      var code = s(body.user_code, 40);
+      if (!TY_CODE_RX.test(code)) return [400, { error: 'code', message: 'To nie wygląda na kod użytkownika ze Smart Life.' }];
+      return getJson(TY_LOGIN + '/v1.0/m/life/home-assistant/qrcode/tokens?clientid=' + TY_CLIENT + '&usercode=' +
+        encodeURIComponent(code) + '&schema=' + TY_SCHEMA, { method: 'POST', timeout: 15 }).then(function (res) {
+        if (!res.success) return [400, { error: 'code', message: 'Tuya nie przyjęła kodu: ' + s(res.msg, 120) }];
+        var qr = res.result.qrcode;
+        tyPending = { qr: qr, code: code, exp: Date.now() + 600000 };
+        return tyQrSvg('tuyaSmart--qrLogin?token=' + qr).then(function (svg) { return [200, { ok: true, svg: svg }]; });
+      }, function () { return [502, { error: 'fetch', message: 'Tuya nie odpowiada – sprawdź internet i spróbuj za chwilę.' }]; });
+    }
+    if (p === '/api/tuya/poll') {
+      if (!tyPending || tyPending.exp < Date.now()) return [400, { error: 'expired', message: 'Kod QR wygasł – wygeneruj nowy.' }];
+      var pend = tyPending;
+      return getJson(TY_LOGIN + '/v1.0/m/life/home-assistant/qrcode/tokens/' + encodeURIComponent(pend.qr) + '?clientid=' +
+        TY_CLIENT + '&usercode=' + encodeURIComponent(pend.code), { timeout: 15 }).then(function (res) {
+        if (!res.success) return [200, { ok: false, waiting: true }];
+        var r = res.result || {}, old = ty() || {};
+        db().tuya2 = { user_code: pend.code, terminal_id: r.terminal_id, endpoint: r.endpoint, name: s(r.username, 80),
+          token: { t: res.t, uid: r.uid, expire_time: r.expire_time, access_token: r.access_token, refresh_token: r.refresh_token },
+          devices: old.devices || [], scenes: old.scenes || [], layout: old.layout || [], scale: old.scale || {} };
+        tyPending = null; tyCache = null;
+        bump();
+        return [200, { ok: true }];
+      }, function () { return [200, { ok: false, waiting: true }]; });
+    }
+    if (p === '/api/tuya/unlink') {
+      if (T) {
+        tyCache = null;
+        var tok = T.token || {};
+        return tyApi('POST', '/v1.0/m/token/terminal/expire', null, { accessToken: tok.access_token, terminalId: T.terminal_id })
+          ['catch'](function () {}).then(function () { delete db().tuya2; bump(); return [200, { ok: true }]; });
+      }
+      return [200, { ok: true }];
+    }
+    if (/^\/api\/tuya\/guests/.test(p)) return [404, { error: 'apk', message: 'Linki dla gości działają tylko na stronie kalendarz.d4g.pl.' }];
+    if (!T) return p === '/api/tuya/devices' ? [200, { linked: false, devices: [] }] : [404, { error: 'not linked' }];
+
+    if (p === '/api/tuya/devices') {
+      return tyFetch(q0.fresh === '1').then(function (res) {
+        var devs = res.devices, scenes = res.scenes, chosen = T.devices || [], chSc = T.scenes || [];
+        if (q0.kiosk === '1') {
+          var byId = {}, scId = {};
+          devs.forEach(function (d) { byId[d.id] = d; });
+          scenes.forEach(function (x) { scId[x.id] = x; });
+          devs = chosen.filter(function (i) { return byId[i]; }).map(function (i) { return byId[i]; });
+          scenes = chSc.filter(function (i) { return scId[i]; }).map(function (i) { return scId[i]; });
+        }
+        return [200, { linked: true, devices: devs, chosen: chosen, scenes: scenes, chosen_scenes: chSc, layout: tyLayout(T) }];
+      }, function (e) { return tyFail(e); });
+    }
+    if (p === '/api/tuya/choose') {
+      if (Array.isArray(body.devices)) T.devices = uniq(body.devices.filter(function (i) { return typeof i === 'string' && TY_ID_RX.test(i); })).slice(0, TY_MAX_DEV);
+      if (Array.isArray(body.scenes)) T.scenes = uniq(body.scenes.filter(function (i) { return typeof i === 'string' && TY_SCENE_RX.test(i); })).slice(0, TY_MAX_SC);
+      if (Array.isArray(body.layout)) T.layout = body.layout.slice(0, TY_MAX_DEV + TY_MAX_SC + TY_MAX_SEP)
+        .filter(function (i) { return typeof i === 'string'; }).map(function (i) { return i.slice(0, 60); });
+      bump();
+      return [200, { ok: true, chosen: T.devices || [], chosen_scenes: T.scenes || [], layout: tyLayout(T) }];
+    }
+    function oneDevice(id, need) {
+      if ((T.devices || []).indexOf(id) < 0) return Promise.resolve([404, { error: 'not found' }]);
+      return tyFetch(true).then(function (res) {
+        var dev = res.devices.filter(function (d) { return d.id === id; })[0];
+        if (!dev || !dev[need]) return [400, { error: 'device', message: need === 'timer' ? 'To urządzenie nie ma licznika czasu.' : 'Tego urządzenia nie da się przełączyć.' }];
+        if (!dev.online) return [502, { error: 'offline', message: 'Urządzenie jest offline.' }];
+        return dev;
+      });
+    }
+    if ((m = /^\/api\/tuya\/toggle\/([A-Za-z0-9]{6,64})$/.exec(p))) {
+      return oneDevice(m[1], 'code').then(function (dev) {
+        if (Array.isArray(dev)) return dev;
+        var nw = !dev.on;
+        return tyCommand(dev.id, [{ code: dev.code, value: nw }]).then(function () { tyCache = null; return [200, { ok: true, on: nw }]; });
+      })['catch'](function (e) { return tyFail(e, 'Smart Life nie odpowiada.'); });
+    }
+    if ((m = /^\/api\/tuya\/timer\/([A-Za-z0-9]{6,64})$/.exec(p))) {
+      var minutes = parseInt(body.minutes, 10);
+      if (isNaN(minutes) || minutes < 0 || minutes > 1440) return [400, { error: 'data', message: 'Czas od 1 minuty do 24 godzin.' }];
+      return oneDevice(m[1], 'timer').then(function (dev) {
+        if (Array.isArray(dev)) return dev;
+        var cmds = [{ code: dev.timer, value: minutes * 60 }];
+        if (minutes && !dev.on) cmds.unshift({ code: dev.code, value: true });
+        return tyCommand(dev.id, cmds).then(function () {
+          tyCache = null;
+          return [200, { ok: true, on: minutes ? true : dev.on, left: minutes * 60 }];
+        });
+      })['catch'](function (e) { return tyFail(e, 'Smart Life nie odpowiada.'); });
+    }
+    if (p === '/api/tuya/scene') {
+      var sid = s(body.id, 90);
+      if ((T.scenes || []).indexOf(sid) < 0) return [404, { error: 'not found' }];
+      var parts = sid.split(':');
+      return tyApi('POST', '/v1.0/m/scene/ha/trigger', null, { homeId: parts[0], sceneId: parts[1] })
+        .then(function () { tyCache = null; return [200, { ok: true }]; }, function (e) { return tyFail(e, 'Smart Life nie odpowiada.'); });
+    }
+    return [404, { error: 'not found' }];
+  }
+
   // ───────────────────────── router ─────────────────────────
 
   function query(path) {
@@ -1181,7 +1506,9 @@
     var p = path.split('?')[0], q = query(path), m;
     body = body || {};
     if (p.indexOf('/api/frame') === 0 && window.KalFrameApi) return KalFrameApi(method, p, body);  // ramka.js
-    if (p.indexOf('/api/tuya') === 0) return apiTuya(method, p, body);  // sceny Tuya (ustawienia: tuya.js)
+    // Tuya: stary sposób (e-mail i hasło, apk/tuya.js) i nowy (kod użytkownika + QR, ustawienia-tuya.js ze strony)
+    if (/^\/api\/tuya(\/(login|scenes|pick|run|logout))?$/.test(p)) return apiTuya(method, p, body);
+    if (p.indexOf('/api/tuya/') === 0) return apiTuya2(method, p, body, q);
     if (method === 'GET') {
       if (p === '/api/data') return [200, userData(false)];
       if (p === '/api/me') return [200, me()];
