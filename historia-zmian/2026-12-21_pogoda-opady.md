@@ -13,3 +13,6 @@ Cofnięcie: `git revert <commit „Pogoda: opady nie nachodzą na wiatr”>` i p
 Albo ręcznie: usuń z `web/style.css` blok zaczynający się komentarzem `/* opady nie mogą nachodzić na wiatr (2026-12-21)` (5 linijek).
 Uwaga: `scripts/pobierz-z-serwera.sh` nadpisuje `web/` plikami z serwera – na serwerze poprawka też jest, więc cofnij ją w obu miejscach
 (instrukcja dla serwera: `~/Desktop/kalendarz/historia-zmian/2026-12-21_pogoda-opady.md`).
+
+## Wydanie
+- Weszło do wydania v1.0.5 (2026-12-21) – opis w `2026-12-21_smart-life-wielkosc-nazwy.md`.

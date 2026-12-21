@@ -20,3 +20,6 @@
   potem nowe wydanie (tag `v1.0.6`). Nie kasować tagu v1.0.5 – telefony sprawdzają wersję z GitHuba.
   Uwaga: `pobierz-z-serwera.sh` przywróci `web/` ze strony – przy cofaniu tylko w APK trzeba zostawić `web/` jak w v1.0.4
   albo zostawić `web/` i cofnąć tylko `local-api.js` (wtedy w ustawieniach pola będą, ale nic nie zapiszą – nie polecam).
+
+## Wydanie
+- 2026-12-21 10:05: wydano v1.0.5 (tag) – Kalendarz.apk dla wszystkich (razem z poprawką pogody). Cofnięcie: nie kasować tagu, wydać v1.0.6 z cofniętym kodem.
