@@ -1382,7 +1382,7 @@ var KalApps = (function () {
     return out;
   }
   function tuyaKey(d) {
-    var k = [(d.layout || []).join(',')], i;
+    var k = [(d.layout || []).join(','), d.size || 'm'], i;
     for (i = 0; i < (d.scenes || []).length; i++) k.push(d.scenes[i].id + '=' + d.scenes[i].name);
     for (i = 0; i < (d.devices || []).length; i++) k.push(d.devices[i].id + '=' + d.devices[i].name);
     return k.join('|');
@@ -1414,7 +1414,7 @@ var KalApps = (function () {
         info.appendChild(document.createTextNode('Smart Life: ' + (d.message || 'brak połączenia') + (cached ? ' (stan sprzed chwili)' : '')));
         return;
       }
-      store('kal_tuya', JSON.stringify({ devices: d.devices || [], scenes: d.scenes || [], layout: d.layout || [] }));
+      store('kal_tuya', JSON.stringify({ devices: d.devices || [], scenes: d.scenes || [], layout: d.layout || [], size: d.size || 'm' }));
       if (cached && tuyaKey(cached) === tuyaKey(d)) {  // te same przyciski – tylko nowy stan gniazdek
         var devs = d.devices || [];
         for (var i = 0; i < devs.length; i++) {
@@ -1430,6 +1430,7 @@ var KalApps = (function () {
     function tuyaDraw(d) {
       var devs = d.devices || [], scenes = d.scenes || [], order = tuyaOrder(d);
       cur = d;
+      grid.className = 'ap-grid ap-tz ap-tz-' + (d.size || 'm');  // wielkość przycisków z ustawień
       if (!devs.length && !scenes.length) info.appendChild(document.createTextNode('Smart Life: wybierz urządzenia w ustawieniach.'));
       for (var o = 0; o < order.length; o++) {
         if (order[o].t === '-') {  // linia podziału / nazwa grupy

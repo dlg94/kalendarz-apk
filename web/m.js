@@ -182,7 +182,7 @@
     A.api('GET', '/api/tuya/devices?kiosk=1' + (fresh ? '&fresh=1' : '') + '&_=' + Date.now(), null, function (s2, r) {
       domBusy = false;
       if (s2 === 200) {
-        dom = r; store('kal_tuya', JSON.stringify({ devices: r.devices || [], scenes: r.scenes || [], layout: r.layout || [] }));
+        dom = r; store('kal_tuya', JSON.stringify({ devices: r.devices || [], scenes: r.scenes || [], layout: r.layout || [], size: r.size || 'm' }));
       } else if (dom && !dom.error) {  // nieudane odświeżenie – zostaw ostatni znany stan
         dom.stale = r.message || 'Smart Life nie odpowiada.';
       } else {
@@ -271,7 +271,7 @@
     var n = home.length + ((dom && dom.scenes) || []).length + ((dom && dom.devices) || []).length;
     var c = card('🏠 Dom', btn('linkbtn', open ? 'Zwiń ▴' : 'Pokaż (' + n + ') ▾', function () {
       store('m_dom_open', open ? '0' : '1'); render();
-    })), g = el('div', 'dom-grid');
+    })), g = el('div', 'dom-grid dom-sz-' + ((dom && dom.size) || 'm'));  // wielkość przycisków z ustawień
     c.firstChild.style.cursor = 'pointer';
     c.firstChild.onclick = function (ev) { if (ev.target === c.firstChild) { store('m_dom_open', open ? '0' : '1'); render(); } };
     if (!open) { c.className = 'card dom-closed'; return c; }

@@ -691,4 +691,18 @@ body.light #apps.ap-offers .of-note { color: #666; }
 .ap-sep-empty { padding-top: 0; }
 body.light .ap-sep { border-color: #d8d0bf; color: #7a705c; }
 
+/* Smart Life: wielkość przycisków z ustawień (xs / s / m / l) */
+.ap-tz-xs { --hs: .6; }
+.ap-tz-s { --hs: .75; }
+.ap-tz-l { --hs: 1.25; }
+.ap-tz .ap-home { width: calc(36vmin * var(--hs, 1)); min-height: calc(28vmin * var(--hs, 1)); }
+.ap-tz .ap-home .ap-ico { font-size: calc(10vmin * var(--hs, 1)); }
+.ap-tz .ap-home .ap-name { font-size: calc(4.2vmin * var(--hs, 1)); }
+.ap-tz .ap-home .ap-sub { font-size: calc(2.6vmin * var(--hs, 1)); }
+@media (orientation: portrait) {
+  .ap-tz .ap-home { width: calc(42vmin * var(--hs, 1)); min-height: calc(34vmin * var(--hs, 1)); }
+  .ap-tz .ap-home .ap-ico { font-size: calc(13vmin * var(--hs, 1)); }
+  .ap-tz .ap-home .ap-name { font-size: calc(4.8vmin * var(--hs, 1)); }
+}
+
 .ap-tpanel { border-top: 1px solid #444; margin-top: 2vmin; padding-top: 1vmin; }

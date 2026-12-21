@@ -1179,7 +1179,7 @@
   var TY_CLIENT = 'HA_3y9q4ak7g4ephrvke', TY_SCHEMA = 'haauthorize', TY_LOGIN = 'https://apigw.iotbing.com';
   var TY_SWITCH = ['switch_1', 'switch', 'switch_led', 'switch_on'];
   var TY_ID_RX = /^[A-Za-z0-9]{6,64}$/, TY_SCENE_RX = /^\d{1,20}:[A-Za-z0-9]{4,64}$/, TY_CODE_RX = /^[A-Za-z0-9]{4,32}$/;
-  var TY_MAX_DEV = 24, TY_MAX_SC = 24, TY_MAX_SEP = 20;
+  var TY_MAX_DEV = 24, TY_MAX_SC = 24, TY_MAX_SEP = 20, TY_NAME_MAX = 40, TY_SIZES = ['xs', 's', 'm', 'l'];
   var tyPending = null, tyCache = null, tyRefreshing = null;
 
   function ty() { return db().tuya2 || null; }
@@ -1371,6 +1371,20 @@
     if (chosen.length && !seen['x:timer']) out.push('x:timer');
     return out;
   }
+  function tyNames(T) {  // własne nazwy scen i urządzeń: {"s:<id>"|"d:<id>": nazwa} – jak tuya_names na serwerze
+    var raw = T.names, out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    Object.keys(raw).forEach(function (k) { if (typeof raw[k] === 'string' && raw[k]) out[k] = raw[k]; });
+    return out;
+  }
+  function tyRenamed(items, names, kind) {  // kopie z własną nazwą (pamięć podręczna bez zmian)
+    return items.map(function (x) {
+      var n = names[kind + ':' + x.id];
+      if (!n) return x;
+      var c = {}; Object.keys(x).forEach(function (k) { c[k] = x[k]; }); c.name = n; return c;
+    });
+  }
+  function tySize(T) { return TY_SIZES.indexOf(T.size) >= 0 ? T.size : 'm'; }
   function tyCount() { var T = ty(); return T ? (T.devices || []).length + (T.scenes || []).length : 0; }
   function tyFail(e, text) {
     return [502, { error: 'fetch', message: text || 'Smart Life nie odpowiada. Jeśli to się powtarza – połącz konto ponownie.',
@@ -1416,7 +1430,8 @@
         var r = res.result || {}, old = ty() || {};
         db().tuya2 = { user_code: pend.code, terminal_id: r.terminal_id, endpoint: r.endpoint, name: s(r.username, 80),
           token: { t: res.t, uid: r.uid, expire_time: r.expire_time, access_token: r.access_token, refresh_token: r.refresh_token },
-          devices: old.devices || [], scenes: old.scenes || [], layout: old.layout || [], scale: old.scale || {} };
+          devices: old.devices || [], scenes: old.scenes || [], layout: old.layout || [], scale: old.scale || {},
+          names: old.names || {}, size: old.size || 'm' };
         tyPending = null; tyCache = null;
         bump();
         return [200, { ok: true }];
@@ -1443,8 +1458,11 @@
           scenes.forEach(function (x) { scId[x.id] = x; });
           devs = chosen.filter(function (i) { return byId[i]; }).map(function (i) { return byId[i]; });
           scenes = chSc.filter(function (i) { return scId[i]; }).map(function (i) { return scId[i]; });
+          var nm = tyNames(T);
+          devs = tyRenamed(devs, nm, 'd'); scenes = tyRenamed(scenes, nm, 's');
         }
-        return [200, { linked: true, devices: devs, chosen: chosen, scenes: scenes, chosen_scenes: chSc, layout: tyLayout(T) }];
+        return [200, { linked: true, devices: devs, chosen: chosen, scenes: scenes, chosen_scenes: chSc, layout: tyLayout(T),
+          size: tySize(T), names: tyNames(T) }];
       }, function (e) { return tyFail(e); });
     }
     if (p === '/api/tuya/choose') {
@@ -1452,8 +1470,21 @@
       if (Array.isArray(body.scenes)) T.scenes = uniq(body.scenes.filter(function (i) { return typeof i === 'string' && TY_SCENE_RX.test(i); })).slice(0, TY_MAX_SC);
       if (Array.isArray(body.layout)) T.layout = body.layout.slice(0, TY_MAX_DEV + TY_MAX_SC + TY_MAX_SEP)
         .filter(function (i) { return typeof i === 'string'; }).map(function (i) { return i.slice(0, 60); });
+      if (body.names && typeof body.names === 'object' && !Array.isArray(body.names)) {  // zmiana części nazw; pusta = nazwa ze Smart Life
+        var names = tyNames(T);
+        Object.keys(body.names).slice(0, TY_MAX_DEV + TY_MAX_SC).forEach(function (k) {
+          var kind = k.slice(0, 2), id = k.slice(2);
+          if (!((kind === 's:' && TY_SCENE_RX.test(id)) || (kind === 'd:' && TY_ID_RX.test(id)))) return;
+          var v = s(body.names[k], TY_NAME_MAX * 2).split(/\s+/).join(' ').slice(0, TY_NAME_MAX);
+          if (v && (names[k] || Object.keys(names).length < 200)) names[k] = v;
+          else if (!v) delete names[k];
+        });
+        T.names = names;
+      }
+      if (TY_SIZES.indexOf(body.size) >= 0) T.size = body.size;
       bump();
-      return [200, { ok: true, chosen: T.devices || [], chosen_scenes: T.scenes || [], layout: tyLayout(T) }];
+      return [200, { ok: true, chosen: T.devices || [], chosen_scenes: T.scenes || [], layout: tyLayout(T),
+        size: tySize(T), names: tyNames(T) }];
     }
     function oneDevice(id, need) {
       if ((T.devices || []).indexOf(id) < 0) return Promise.resolve([404, { error: 'not found' }]);

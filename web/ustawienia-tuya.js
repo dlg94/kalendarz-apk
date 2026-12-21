@@ -23,7 +23,7 @@
     if (text) m.appendChild(document.createTextNode(text));
   }
 
-  var box = $('tuya-box'), pollTimer = null, chosen = [], chosenSc = [], allScenes = [], allDevs = [], layout = [];
+  var box = $('tuya-box'), pollTimer = null, chosen = [], chosenSc = [], allScenes = [], allDevs = [], layout = [], names = {};
 
   function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
 
@@ -85,7 +85,8 @@
       list.innerHTML = '';
       if (st !== 200) { list.appendChild(el('li', 'kal-bad', d.message || 'Nie udało się pobrać urządzeń.')); return; }
       chosen = d.chosen || []; chosenSc = d.chosen_scenes || [];
-      allScenes = d.scenes || []; allDevs = d.devices || []; layout = d.layout || [];
+      allScenes = d.scenes || []; allDevs = d.devices || []; layout = d.layout || []; names = d.names || {};
+      $('tuya-size').value = d.size || 'm';
       renderScenes(allScenes);
       renderOrder();
       if (window.KalGuests && $('tuya-guests')) KalGuests.list($('tuya-guests'), function () { return allScenes; });
@@ -144,9 +145,21 @@
   // ── kolejność i linie podziału (layout: "s:<scena>", "d:<urządzenie>", "-:<nazwa grupy>") ──
   function itemName(it) {
     if (it === 'x:timer') return '⏲ Wyłącz za… (wybór urządzenia i czasu)';
+    var o = origName(it);
+    return o === null ? null : (it.charAt(0) === 's' ? '▶ ' : '🔌 ') + o;
+  }
+  function origName(it) {  // nazwa ze Smart Life
     var t = it.charAt(0), v = it.substring(2), i, list = t === 's' ? allScenes : allDevs;
-    for (i = 0; i < list.length; i++) if (list[i].id === v) return (t === 's' ? '▶ ' : '🔌 ') + list[i].name;
+    for (i = 0; i < list.length; i++) if (list[i].id === v) return list[i].name;
     return null;  // nie ma już na koncie
+  }
+  function saveName(key, val, inp) {
+    var ch = {}; ch[key] = val;
+    KalAuth.api('POST', '/api/tuya/choose', { names: ch }, function (st, d) {
+      if (st !== 200) { flash(d.message || 'Nie zapisano', true); return; }
+      names = d.names || {}; inp.value = names[key] || '';
+      flash(names[key] ? 'Zapisano nazwę' : 'Przywrócono nazwę ze Smart Life');
+    });
   }
   function saveOrder(next) {
     KalAuth.api('POST', '/api/tuya/choose', { layout: next }, function (st, d) {
@@ -168,6 +181,18 @@
         inp.value = it.substring(2);
         inp.onchange = function () { var n = layout.slice(); n[idx] = '-:' + inp.value.replace(/^\s+|\s+$/g, ''); saveOrder(n); };
         li.appendChild(inp);
+      } else if (it.charAt(0) === 's' || it.charAt(0) === 'd') {
+        var orig = origName(it);
+        if (orig === null) li.appendChild(el('span', 'nm', '(usunięte z konta)'));
+        else {
+          li.appendChild(el('span', 'ic', it.charAt(0) === 's' ? '▶' : '🔌'));
+          var nm = document.createElement('input');
+          nm.type = 'text'; nm.maxLength = 40; nm.className = 'kal-input';
+          nm.placeholder = orig; nm.value = names[it] || '';
+          nm.title = 'Nazwa w Smart Life: ' + orig + ' (puste pole = ta nazwa)';
+          nm.onchange = function () { saveName(it, nm.value.replace(/^\s+|\s+$/g, ''), nm); };
+          li.appendChild(nm);
+        }
       } else {
         li.appendChild(el('span', 'nm', itemName(it) || '(usunięte z konta)'));
       }
@@ -186,6 +211,14 @@
   }
   $('tuya-sep').onclick = function () {
     var n = layout.slice(); n.push('-:'); saveOrder(n);
+  };
+
+  $('tuya-size').onchange = function () {
+    var s = this, v = s.value;
+    KalAuth.api('POST', '/api/tuya/choose', { size: v }, function (st, d) {
+      if (st !== 200) { flash(d.message || 'Nie zapisano', true); return; }
+      s.value = d.size || v; flash('Zapisano wielkość przycisków');
+    });
   };
 
   $('tuya-refresh').onclick = function () { loadDevices(true); };
