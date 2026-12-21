@@ -418,6 +418,11 @@ body.light .wx-r { color: #2a62c0; }
   .wx-list li { font-size: 3.6vmin; padding: .7vmin .8vmin; }
 }
 .wx-list li.wx-sep { font-size: 3vmin; color: #7fb0ff; border-bottom: 0; padding: 1.4vmin 1vmin .3vmin; }
+/* opady nie mogą nachodzić na wiatr (2026-12-21): kolumny się nie ściskają, opady rosną z tekstem, wiatr do prawej */
+.wx-list li > * { -webkit-flex-shrink: 0; flex-shrink: 0; }
+.wx-r { width: auto; min-width: 19vmin; padding-right: 1.5vmin; }
+.wx-w { margin-left: auto; }
+@media (orientation: landscape) and (min-aspect-ratio: 4/3) { .wx-f { width: 13vmin; } }
 
 /* karta „Najbliższe godziny” – jak prognoza dni */
 #card-hourly { -webkit-box-flex: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; overflow: hidden; }
