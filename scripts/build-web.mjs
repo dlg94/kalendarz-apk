@@ -32,9 +32,33 @@ const PAGES = {
   '/polityka-prywatnosci': 'polityka.html',
 };
 const SITE = 'https://kalendarz.d4g.pl';
+// KAL_PLAY=1 – wersja do Google Play: bez sprawdzania nowej wersji na GitHubie i bez instrukcji instalowania pliku APK
+// (Google Play nie pozwala aplikacji aktualizować się inaczej niż przez sklep). Zwykła kompilacja: bez zmian.
+const PLAY = process.env.KAL_PLAY === '1';
+const PLAY_REP = {
+  'pomoc.html': [
+    [`      <li><b>Instalacja:</b> pobierz plik <b>Kalendarz-…apk</b> i otwórz go na telefonie. Android zapyta o zgodę na
+        instalację z tego źródła (np. z przeglądarki albo menedżera plików) – zezwól i zainstaluj.</li>
+      <li><b>Aktualizacja:</b> zainstaluj nowszy plik APK „na” starą wersję – ustawienia, budziki i stacje zostają.</li>`,
+      `      <li><b>Instalacja i aktualizacje</b> – przez Google Play. Aktualizacja nie zmienia ustawień, budzików ani stacji.</li>`],
+  ],
+  'polityka.html': [
+    [/\s*<li><b>GitHub<\/b> \(api\.github\.com\)[\s\S]*?<\/li>/, ''],
+  ],
+  'zmiany.html': [
+    [/\s*<li><b>📦 Nowa wersja<\/b>[\s\S]*?<\/li>/, ''],
+  ],
+};
+function playTexts(f, t) {
+  for (const [a, b] of PLAY_REP[f] || []) {
+    if (typeof a === 'string' ? !t.includes(a) : !a.test(t)) console.warn(`UWAGA (Play): ${f} – nie znaleziono: ${String(a).slice(0, 70)}…`);
+    t = t.replace(a, b);
+  }
+  return t;
+}
 
 function fixLinks(text) {
-  let t = text;
+  let t = text.replace(/\r\n/g, '\n');  // Windows (git autocrlf): podmiany tekstów są pisane z \n
   t = t.replace(/(["'])\/static\//g, '$1');                       // /static/x.js -> x.js
   for (const [path, file] of Object.entries(PAGES)) {
     // href="/pomoc#ai", location.href = '/ustawienia'
@@ -161,8 +185,9 @@ for (const f of readdirSync(OUT)) {
     // „Wspieraj” = okno z kodem QR + dymek na kiosku raz na 1–2 miesiące
     html = html.replace('</body>', '<script src="support.js"></script>\n</body>');
     // numer wersji i powiadomienie o nowej wersji na GitHubie
-    html = html.replace('</body>', '<script src="wersja.js"></script>\n<script src="aktualizacje.js"></script>\n</body>');
+    html = html.replace('</body>', '<script src="wersja.js"></script>\n' + (PLAY ? '' : '<script src="aktualizacje.js"></script>\n') + '</body>');
     html = apkTexts(f, html);
+    if (PLAY) html = playTexts(f, html);
     writeFileSync(p, html);
   } else if (f.endsWith('.js') && !APK_JS.has(f)) {
     let js = fixLinks(readFileSync(p, 'utf8'));
@@ -175,7 +200,8 @@ for (const f of readdirSync(OUT)) {
 // numer wersji aplikacji (GitHub Actions: APP_VERSION_NAME; wydanie = tag v…, inaczej kompilacja testowa)
 const VERSION = process.env.APP_VERSION_NAME || 'lokalna';
 const RELEASE = (process.env.GITHUB_REF || '').startsWith('refs/tags/v');
-writeFileSync(join(OUT, 'wersja.js'), 'window.KAL_APP = ' + JSON.stringify({ version: VERSION, dev: !RELEASE }) + ';\n');
+writeFileSync(join(OUT, 'wersja.js'), 'window.KAL_APP = ' + JSON.stringify({ version: VERSION, dev: !RELEASE && !PLAY, play: PLAY }) + ';\n');
+if (PLAY) rmSync(join(OUT, 'aktualizacje.js'), { force: true });
 
 // kod QR do strony wsparcia – generowany przy budowaniu, w aplikacji pokazuje się bez internetu
 writeFileSync(join(OUT, 'wspieraj-qr.svg'),
